@@ -1,0 +1,225 @@
+
+ Hypothesis number: 1
+        antecedent: {'L': {'implementierung', 'projektdefinition'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 3.6916975312361096e-05
+          leverage: 0.155297783933518
+              lift: 1.5087918321043676
+        confidence: 0.813953488372093
+           support: 0.4605263157894737
+           n_joint: 35
+      n_antecedent: 43
+         base_rate: 0.5394736842105263
+        odds_ratio: 19.687499999999993
+           p_value: 3.089304283899465e-08
+    example_papers: ['lni110/247', 'lni94/GI-Proceedings-94-1', 'lni106/337', 'lni331/B2-4', 'lni121/75', 'lni124/49', 'lni120/61', 'lni369/paper-52', 'lni211/215', 'lni5/08', 'lni109/57', 'lni120/45', 'lni109/202', 'lni299/GIL_2020_Klose_133-138', 'lni287/GIL_2019_Potts_155-160', 'lni314/B1-9', '313/C1-1', 'lni101/199', 'lni103/542', 'lni12/8', 'lni89/GI-Proceedings-89-14', 'lni115/78', '316/DELFI_2021_187-192', 'lni113/147', 'lni117/110', 'lni177/168', 'lni55/GI-Proceedings.55-17', 'lni104/103', 'lni151/gi-proc-151-006', 'lni101/191', 'lni109/570', 'lni50/GI-Proceedings.50-20', '316/DELFI_2021_91-96', 'lni109/75', 'lni110/58']
+
+ Hypothesis number: 2
+        antecedent: {'L': {'entwurf', 'projektdefinition'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 3.6916975312361096e-05
+          leverage: 0.1492382271468144
+              lift: 1.500580720092915
+        confidence: 0.8095238095238095
+           support: 0.4473684210526316
+           n_joint: 34
+      n_antecedent: 42
+         base_rate: 0.5394736842105263
+        odds_ratio: 16.392857142857135
+           p_value: 1.2333422025437968e-07
+    example_papers: ['lni5/08', 'lni117/110', 'lni120/45', '313/C1-1', 'lni12/8', 'lni121/75', 'lni101/191', 'lni109/202', 'lni115/78', '316/DELFI_2021_91-96', 'lni50/GI-Proceedings.50-20', 'lni109/570', 'lni124/49', 'lni120/61', 'lni109/57', 'lni287/GIL_2019_Potts_155-160', 'lni109/75', 'lni110/247', 'lni110/58', 'lni103/542', 'lni113/147', 'lni101/199', 'lni331/B2-4', 'lni299/GIL_2020_Klose_133-138', 'lni94/GI-Proceedings-94-1', 'lni314/B1-9', 'lni177/168', 'lni104/103', 'lni55/GI-Proceedings.55-17', 'lni211/215', 'lni151/gi-proc-151-006', 'lni89/GI-Proceedings-89-14', 'lni369/paper-52', 'lni106/337']
+
+ Hypothesis number: 3
+        antecedent: {'L': {'entwurf', 'implementierung', 'projektdefinition'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 3.6916975312361096e-05
+          leverage: 0.1492382271468144
+              lift: 1.500580720092915
+        confidence: 0.8095238095238095
+           support: 0.4473684210526316
+           n_joint: 34
+      n_antecedent: 42
+         base_rate: 0.5394736842105263
+        odds_ratio: 16.392857142857135
+           p_value: 1.2333422025437968e-07
+    example_papers: ['lni211/215', '313/C1-1', 'lni109/57', 'lni103/542', 'lni151/gi-proc-151-006', 'lni101/199', 'lni120/45', 'lni94/GI-Proceedings-94-1', 'lni50/GI-Proceedings.50-20', 'lni314/B1-9', 'lni124/49', 'lni299/GIL_2020_Klose_133-138', 'lni89/GI-Proceedings-89-14', 'lni106/337', 'lni55/GI-Proceedings.55-17', 'lni177/168', 'lni104/103', 'lni121/75', 'lni12/8', 'lni115/78', 'lni110/58', 'lni120/61', 'lni101/191', 'lni5/08', 'lni109/570', 'lni117/110', 'lni331/B2-4', 'lni109/202', 'lni287/GIL_2019_Potts_155-160', '316/DELFI_2021_91-96', 'lni369/paper-52', 'lni109/75', 'lni113/147', 'lni110/247']
+
+ Hypothesis number: 4
+        antecedent: {'J': {'implementierung', 'projektdefinition'}}
+        consequent: {'L': {'projektdefinition'}}
+           q_value: 3.6916975312361096e-05
+          leverage: 0.14819944598337947
+              lift: 1.47450110864745
+        confidence: 0.8536585365853658
+           support: 0.4605263157894737
+           n_joint: 35
+      n_antecedent: 41
+         base_rate: 0.5789473684210527
+        odds_ratio: 16.85185185185184
+           p_value: 1.2457921927680912e-07
+    example_papers: ['lni121/75', '316/DELFI_2021_91-96', '313/C1-1', 'lni331/B2-4', 'lni109/570', 'lni115/78', 'lni110/247', 'lni12/8', 'lni109/202', 'lni101/199', 'lni104/103', 'lni287/GIL_2019_Potts_155-160', 'lni101/191', 'lni109/57', 'lni177/168', 'lni110/58', 'lni211/215', 'lni94/GI-Proceedings-94-1', 'lni124/49', 'lni120/61', 'lni89/GI-Proceedings-89-14', 'lni151/gi-proc-151-006', 'lni50/GI-Proceedings.50-20', '316/DELFI_2021_187-192', 'lni120/45', 'lni113/147', 'lni55/GI-Proceedings.55-17', 'lni299/GIL_2020_Klose_133-138', 'lni5/08', 'lni369/paper-52', 'lni117/110', 'lni109/75', 'lni103/542', 'lni106/337', 'lni314/B1-9']
+
+ Hypothesis number: 5
+        antecedent: {'J': {'entwurf', 'projektdefinition'}}
+        consequent: {'L': {'projektdefinition'}}
+           q_value: 8.578550003066127e-05
+          leverage: 0.14265927977839338
+              lift: 1.468181818181818
+        confidence: 0.85
+           support: 0.4473684210526316
+           n_joint: 34
+      n_antecedent: 40
+         base_rate: 0.5789473684210527
+        odds_ratio: 14.733333333333329
+           p_value: 3.859865018252475e-07
+    example_papers: ['lni110/247', 'lni121/75', 'lni101/191', 'lni12/8', 'lni109/75', 'lni299/GIL_2020_Klose_133-138', 'lni177/168', 'lni94/GI-Proceedings-94-1', 'lni109/202', 'lni106/337', '313/C1-1', 'lni55/GI-Proceedings.55-17', 'lni110/58', 'lni50/GI-Proceedings.50-20', 'lni120/45', 'lni314/B1-9', 'lni117/110', 'lni109/570', 'lni287/GIL_2019_Potts_155-160', 'lni331/B2-4', 'lni89/GI-Proceedings-89-14', 'lni113/147', 'lni109/57', 'lni151/gi-proc-151-006', 'lni104/103', 'lni369/paper-52', 'lni120/61', '316/DELFI_2021_91-96', 'lni5/08', 'lni211/215', 'lni115/78', 'lni124/49', 'lni103/542', 'lni101/199']
+
+ Hypothesis number: 6
+        antecedent: {'J': {'entwurf', 'implementierung', 'projektdefinition'}}
+        consequent: {'L': {'projektdefinition'}}
+           q_value: 8.578550003066127e-05
+          leverage: 0.14265927977839338
+              lift: 1.468181818181818
+        confidence: 0.85
+           support: 0.4473684210526316
+           n_joint: 34
+      n_antecedent: 40
+         base_rate: 0.5789473684210527
+        odds_ratio: 14.733333333333329
+           p_value: 3.859865018252475e-07
+    example_papers: ['lni151/gi-proc-151-006', 'lni115/78', 'lni369/paper-52', 'lni124/49', 'lni117/110', 'lni121/75', 'lni287/GIL_2019_Potts_155-160', 'lni103/542', 'lni109/570', 'lni94/GI-Proceedings-94-1', 'lni50/GI-Proceedings.50-20', 'lni109/75', 'lni101/199', 'lni177/168', 'lni89/GI-Proceedings-89-14', 'lni55/GI-Proceedings.55-17', 'lni101/191', 'lni120/45', 'lni120/61', 'lni331/B2-4', 'lni211/215', 'lni110/58', 'lni104/103', 'lni110/247', 'lni109/202', 'lni109/57', 'lni314/B1-9', '316/DELFI_2021_91-96', '313/C1-1', 'lni12/8', 'lni299/GIL_2020_Klose_133-138', 'lni5/08', 'lni113/147', 'lni106/337']
+
+ Hypothesis number: 7
+        antecedent: {'L': {'implementierung', 'anforderungen'}}
+        consequent: {'J': {'anforderungen'}}
+           q_value: 0.0003877630322759994
+          leverage: 0.13192520775623268
+              lift: 1.7728194726166329
+        confidence: 0.6764705882352942
+           support: 0.3026315789473684
+           n_joint: 23
+      n_antecedent: 34
+         base_rate: 0.3815789473684211
+        odds_ratio: 12.545454545454541
+           p_value: 1.962805000272213e-06
+    example_papers: ['lni103/542', 'lni113/147', 'lni89/GI-Proceedings-89-14', 'lni94/GI-Proceedings-94-1', '316/DELFI_2021_91-96', 'lni151/gi-proc-151-006', 'lni12/8', 'lni287/GIL_2019_Potts_155-160', 'lni121/75', 'lni124/49', 'lni366/Faehndrich_et_al', 'lni110/247', 'lni104/103', 'lni106/337', 'lni55/GI-Proceedings.55-17', '316/DELFI_2021_187-192', 'lni109/57', 'lni177/168', 'lni109/202', 'lni31/GI-Proceedings.31-8', 'lni120/61', 'lni211/215', 'lni21/GI-Proceedings.21-2']
+
+ Hypothesis number: 8
+        antecedent: {'L': {'implementierung', 'projektdefinition', 'anforderungen'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 0.000490363820910016
+          leverage: 0.1291551246537396
+              lift: 1.6065040650406504
+        confidence: 0.8666666666666667
+           support: 0.34210526315789475
+           n_joint: 26
+      n_antecedent: 30
+         base_rate: 0.5394736842105263
+        odds_ratio: 13.433333333333337
+           p_value: 2.7579517486502587e-06
+    example_papers: ['lni115/78', '316/DELFI_2021_187-192', 'lni314/B1-9', 'lni89/GI-Proceedings-89-14', 'lni113/147', 'lni104/103', 'lni106/337', 'lni12/8', 'lni211/215', 'lni331/B2-4', '316/DELFI_2021_91-96', 'lni120/45', 'lni109/57', 'lni299/GIL_2020_Klose_133-138', 'lni151/gi-proc-151-006', 'lni117/110', 'lni109/202', 'lni120/61', 'lni103/542', 'lni121/75', 'lni287/GIL_2019_Potts_155-160', 'lni177/168', 'lni55/GI-Proceedings.55-17', 'lni124/49', 'lni94/GI-Proceedings-94-1', 'lni110/247']
+
+ Hypothesis number: 9
+        antecedent: {'J': {'implementierung', 'anforderungen'}}
+        consequent: {'L': {'anforderungen'}}
+           q_value: 0.0006620908459823617
+          leverage: 0.12690443213296398
+              lift: 1.7221674876847293
+        confidence: 0.7931034482758621
+           support: 0.3026315789473684
+           n_joint: 23
+      n_antecedent: 29
+         base_rate: 0.4605263157894737
+        odds_ratio: 11.180555555555559
+           p_value: 4.953043867492814e-06
+    example_papers: ['lni109/202', 'lni124/49', 'lni366/Faehndrich_et_al', 'lni109/57', 'lni94/GI-Proceedings-94-1', 'lni31/GI-Proceedings.31-8', 'lni211/215', 'lni110/247', 'lni21/GI-Proceedings.21-2', 'lni104/103', 'lni55/GI-Proceedings.55-17', 'lni89/GI-Proceedings-89-14', 'lni113/147', '316/DELFI_2021_91-96', 'lni287/GIL_2019_Potts_155-160', 'lni121/75', 'lni120/61', 'lni177/168', 'lni106/337', 'lni151/gi-proc-151-006', '316/DELFI_2021_187-192', 'lni103/542', 'lni12/8']
+
+ Hypothesis number: 10
+        antecedent: {'L': {'entwurf', 'anforderungen'}}
+        consequent: {'J': {'anforderungen'}}
+           q_value: 0.0007023163959419725
+          leverage: 0.12378808864265928
+              lift: 1.747126436781609
+        confidence: 0.6666666666666666
+           support: 0.2894736842105263
+           n_joint: 22
+      n_antecedent: 33
+         base_rate: 0.3815789473684211
+        odds_ratio: 10.285714285714283
+           p_value: 8.295075542621721e-06
+    example_papers: ['lni12/8', 'lni120/61', 'lni366/Faehndrich_et_al', 'lni124/49', 'lni94/GI-Proceedings-94-1', 'lni121/75', 'lni287/GIL_2019_Potts_155-160', 'lni211/215', '316/DELFI_2021_91-96', 'lni106/337', 'lni109/57', 'lni55/GI-Proceedings.55-17', 'lni113/147', 'lni109/202', 'lni151/gi-proc-151-006', 'lni177/168', 'lni89/GI-Proceedings-89-14', 'lni31/GI-Proceedings.31-8', 'lni110/247', 'lni104/103', 'lni103/542', 'lni21/GI-Proceedings.21-2']
+
+ Hypothesis number: 11
+        antecedent: {'L': {'entwurf', 'implementierung', 'anforderungen'}}
+        consequent: {'J': {'anforderungen'}}
+           q_value: 0.0007023163959419725
+          leverage: 0.12378808864265928
+              lift: 1.747126436781609
+        confidence: 0.6666666666666666
+           support: 0.2894736842105263
+           n_joint: 22
+      n_antecedent: 33
+         base_rate: 0.3815789473684211
+        odds_ratio: 10.285714285714283
+           p_value: 8.295075542621721e-06
+    example_papers: ['lni21/GI-Proceedings.21-2', 'lni110/247', 'lni124/49', 'lni120/61', 'lni151/gi-proc-151-006', 'lni211/215', 'lni12/8', 'lni121/75', 'lni177/168', 'lni103/542', 'lni94/GI-Proceedings-94-1', 'lni287/GIL_2019_Potts_155-160', 'lni106/337', 'lni113/147', 'lni31/GI-Proceedings.31-8', '316/DELFI_2021_91-96', 'lni104/103', 'lni366/Faehndrich_et_al', 'lni89/GI-Proceedings-89-14', 'lni109/57', 'lni109/202', 'lni55/GI-Proceedings.55-17']
+
+ Hypothesis number: 12
+        antecedent: {'L': {'entwurf', 'projektdefinition', 'anforderungen'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 0.0006620908459823617
+          leverage: 0.12309556786703602
+              lift: 1.5979814970563497
+        confidence: 0.8620689655172413
+           support: 0.32894736842105265
+           n_joint: 25
+      n_antecedent: 29
+         base_rate: 0.5394736842105263
+        odds_ratio: 12.109374999999998
+           p_value: 7.075211514997116e-06
+    example_papers: ['lni106/337', 'lni103/542', 'lni55/GI-Proceedings.55-17', 'lni120/61', 'lni94/GI-Proceedings-94-1', 'lni299/GIL_2020_Klose_133-138', 'lni104/103', 'lni12/8', 'lni113/147', 'lni109/57', 'lni151/gi-proc-151-006', 'lni211/215', 'lni177/168', 'lni331/B2-4', 'lni117/110', 'lni120/45', 'lni121/75', 'lni287/GIL_2019_Potts_155-160', 'lni314/B1-9', '316/DELFI_2021_91-96', 'lni109/202', 'lni110/247', 'lni89/GI-Proceedings-89-14', 'lni124/49', 'lni115/78']
+
+ Hypothesis number: 13
+        antecedent: {'L': {'entwurf', 'implementierung', 'projektdefinition', 'anforderungen'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 0.0006620908459823617
+          leverage: 0.12309556786703602
+              lift: 1.5979814970563497
+        confidence: 0.8620689655172413
+           support: 0.32894736842105265
+           n_joint: 25
+      n_antecedent: 29
+         base_rate: 0.5394736842105263
+        odds_ratio: 12.109374999999998
+           p_value: 7.075211514997116e-06
+    example_papers: ['lni94/GI-Proceedings-94-1', 'lni115/78', 'lni103/542', 'lni55/GI-Proceedings.55-17', 'lni89/GI-Proceedings-89-14', 'lni121/75', 'lni109/202', 'lni104/103', 'lni117/110', 'lni106/337', 'lni124/49', 'lni151/gi-proc-151-006', 'lni113/147', 'lni109/57', 'lni120/61', '316/DELFI_2021_91-96', 'lni211/215', 'lni287/GIL_2019_Potts_155-160', 'lni120/45', 'lni331/B2-4', 'lni110/247', 'lni299/GIL_2020_Klose_133-138', 'lni12/8', 'lni177/168', 'lni314/B1-9']
+
+ Hypothesis number: 14
+        antecedent: {'L': {'projektdefinition', 'anforderungen'}}
+        consequent: {'J': {'projektdefinition'}}
+           q_value: 0.000951059083613458
+          leverage: 0.12205678670360112
+              lift: 1.5546813532651456
+        confidence: 0.8387096774193549
+           support: 0.34210526315789475
+           n_joint: 26
+      n_antecedent: 31
+         base_rate: 0.5394736842105263
+        odds_ratio: 10.4
+           p_value: 1.1767885174069786e-05
+    example_papers: ['lni211/215', 'lni104/103', 'lni287/GIL_2019_Potts_155-160', 'lni94/GI-Proceedings-94-1', 'lni120/45', 'lni89/GI-Proceedings-89-14', 'lni12/8', 'lni331/B2-4', 'lni117/110', 'lni110/247', 'lni124/49', 'lni177/168', 'lni151/gi-proc-151-006', 'lni121/75', 'lni299/GIL_2020_Klose_133-138', 'lni106/337', 'lni120/61', 'lni109/57', 'lni115/78', '316/DELFI_2021_91-96', 'lni103/542', 'lni55/GI-Proceedings.55-17', 'lni314/B1-9', '316/DELFI_2021_187-192', 'lni109/202', 'lni113/147']
+
+ Hypothesis number: 15
+        antecedent: {'J': {'entwurf', 'anforderungen'}}
+        consequent: {'L': {'anforderungen'}}
+           q_value: 0.0010867534026739022
+          leverage: 0.1198060941828255
+              lift: 1.7061224489795919
+        confidence: 0.7857142857142857
+           support: 0.2894736842105263
+           n_joint: 22
+      n_antecedent: 28
+         base_rate: 0.4605263157894737
+        odds_ratio: 9.871794871794872
+           p_value: 1.4669337268939064e-05
+    example_papers: ['lni109/57', 'lni104/103', 'lni21/GI-Proceedings.21-2', 'lni106/337', 'lni12/8', 'lni287/GIL_2019_Potts_155-160', 'lni89/GI-Proceedings-89-14', 'lni94/GI-Proceedings-94-1', '316/DELFI_2021_91-96', 'lni121/75', 'lni113/147', 'lni55/GI-Proceedings.55-17', 'lni211/215', 'lni103/542', 'lni366/Faehndrich_et_al', 'lni109/202', 'lni177/168', 'lni31/GI-Proceedings.31-8', 'lni151/gi-proc-151-006', 'lni120/61', 'lni124/49', 'lni110/247']
