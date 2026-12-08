@@ -366,7 +366,9 @@ one or more PDFs on it; each comes back with the research-software gate and, for
 research software, every dimension of `prompts/category_schema.yaml` (category
 chips with the schema description on hover, certainty, explanation, suggested new
 categories) plus a JSON download. It uses the pipeline's own extraction, prompt
-and parser, so a web annotation equals a batch annotation of the same paper.
+and parser. Unlike the batch run it does not truncate: SAIA gets the whole paper and the
+answer length is uncapped (reasoning models such as `mistral-large-4` think for thousands
+of tokens before the JSON and come back empty under the pipeline's 2048 cap).
 
 | Menu stage / cmd step | Backend | Token |
 |---|---|---|

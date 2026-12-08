@@ -140,7 +140,7 @@ def ollama_pull(model: str) -> bool:
 class SaiaBackend:
     name = "saia"
 
-    def __init__(self, token: str, endpoint: str, model: str, max_tokens: int):
+    def __init__(self, token: str, endpoint: str, model: str, max_tokens: int | None):
         from openai import OpenAI
         self.client = OpenAI(api_key=token, base_url=endpoint, timeout=300.0)
         self.endpoint = endpoint
@@ -170,7 +170,7 @@ class SaiaBackend:
 class OllamaBackend:
     name = "ollama"
 
-    def __init__(self, base: str, model: str, max_tokens: int, force_cpu: bool,
+    def __init__(self, base: str, model: str, max_tokens: int | None, force_cpu: bool,
                  num_ctx_max: int):
         self.base = base.rstrip("/")
         self.model = model
@@ -186,14 +186,15 @@ class OllamaBackend:
 
     def num_ctx_for(self, system_prompt: str, user_prompt: str) -> int:
         # ~3 chars/token for German/English prose with markup; round up to 2k.
-        need = (len(system_prompt) + len(user_prompt)) // 3 + self.max_tokens + 512
+        # Room for the answer: reasoning models think before the JSON, so leave a lot.
+        need = (len(system_prompt) + len(user_prompt)) // 3 + (self.max_tokens or 8192) + 512
         return min(self.num_ctx_max, max(8192, -(-need // 2048) * 2048))
 
     def annotate(self, paper: dict, model: str, system_prompt: str, template: str) -> dict:
         user_prompt = al.fill_user_prompt(template, paper)
         num_ctx = self.num_ctx_for(system_prompt, user_prompt)
         options = {"temperature": TEMPERATURE, "seed": SEED, "top_p": TOP_P,
-                   "num_ctx": num_ctx, "num_predict": self.max_tokens}
+                   "num_ctx": num_ctx, "num_predict": self.max_tokens or -1}
         if self.force_cpu:
             options["num_gpu"] = 0
         payload = {"model": model, "stream": False, "format": "json",
@@ -362,8 +363,11 @@ def main() -> None:
     p.add_argument("--num_ctx_max", type=int, default=32768,
                    help="ollama: upper bound for the context window (RAM/VRAM!)")
     p.add_argument("--max_text_chars", type=int, default=None,
-                   help="paper body chars sent to the model (saia 40000, ollama 16000)")
-    p.add_argument("--max_tokens", type=int, default=al.DEFAULT_MAX_TOKENS)
+                   help="paper body chars sent to the model; 0 = the whole paper "
+                        "(default: saia 0, ollama 16000 - a local context window is small)")
+    p.add_argument("--max_tokens", type=int, default=None,
+                   help="cap on the answer length; default: no cap (reasoning models "
+                        "spend thousands of tokens thinking before the JSON)")
     p.add_argument("--prompt_template", default=str(al.DEFAULT_PROMPT))
     p.add_argument("--no_browser", action="store_true")
     args = p.parse_args()
@@ -379,7 +383,7 @@ def main() -> None:
                     or al.DEFAULT_SAIA_ENDPOINT)
         backend = SaiaBackend(token, endpoint, args.model or preflight.DEFAULT_MODEL,
                               args.max_tokens)
-        max_chars = args.max_text_chars or 40000
+        max_chars = 0 if args.max_text_chars is None else args.max_text_chars
     else:
         base = args.ollama_url.rstrip("/")
         if not ensure_ollama_running(base):
@@ -394,7 +398,7 @@ def main() -> None:
             else:
                 raise SystemExit(f"Run:  ollama pull {model}")
         backend = OllamaBackend(base, model, args.max_tokens, args.cpu, args.num_ctx_max)
-        max_chars = args.max_text_chars or 16000
+        max_chars = 16000 if args.max_text_chars is None else args.max_text_chars
 
     app = App(backend, max_chars, Path(args.prompt_template))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(app))
