@@ -971,7 +971,7 @@ REM  token comes from SAIA_TOKEN (never put on the python command line); 3rd arg
 REM  model id (blank = the pinned pipeline MODEL). Serves http://127.0.0.1:8765/
 set "WEB_MODEL=%MODEL%"
 if not "%~3"=="" set "WEB_MODEL=%~3"
-"%PY%" srcnnotate_webapp.py --backend saia --model "%WEB_MODEL%"
+"%PY%" src\annotate_webapp.py --backend saia --model "%WEB_MODEL%"
 goto end
 
 :webapp_local
@@ -982,7 +982,7 @@ REM  4th arg = "cpu" to force the CPU.
 set "WEB_ARGS="
 if not "%~3"=="" set "WEB_ARGS=--model %~3"
 if /i "%~4"=="cpu" set "WEB_ARGS=%WEB_ARGS% --cpu"
-"%PY%" srcnnotate_webapp.py --backend ollama %WEB_ARGS%
+"%PY%" src\annotate_webapp.py --backend ollama %WEB_ARGS%
 goto end
 
 :usage
