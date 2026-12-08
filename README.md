@@ -359,6 +359,35 @@ specific ids (`"winner"` must stay the lead). Bypassing the .cmd entirely:
 python src\confirm_positives.py --set final --pool pool --models a,b,c
 ```
 
+## Web annotator — upload one paper, get its categories
+
+`src\annotate_webapp.py` serves a small local page (http://127.0.0.1:8765/). Drop
+one or more PDFs on it; each comes back with the research-software gate and, for
+research software, every dimension of `prompts/category_schema.yaml` (category
+chips with the schema description on hover, certainty, explanation, suggested new
+categories) plus a JSON download. It uses the pipeline's own extraction, prompt
+and parser, so a web annotation equals a batch annotation of the same paper.
+
+| Menu stage / cmd step | Backend | Token |
+|---|---|---|
+| `webapp` | SAIA, pinned model by default (the page lists all SAIA models) | yes — the menu asks for it if `SAIA_TOKEN` is unset; one call per upload |
+| `webapp-local` | local Ollama (default `llama3.1:8b`, pulled on demand) | no — nothing leaves the machine |
+
+```cmd
+menu.cmd                                  (pick "webapp" or "webapp-local")
+run_pipeline.cmd webapp-local "" qwen2.5:14b        (other Ollama model)
+run_pipeline.cmd webapp-local "" "" cpu             (force the CPU)
+```
+
+Ollama runs the model on the GPU when it finds a supported one and on the CPU
+otherwise; each result shows which it used. The schema's category block alone
+is ~45k characters, so a local prompt is 15–25k tokens: the local default sends
+16k characters of paper text (adjustable on the page), sizes the context window
+to fit (max 32k), and warns if the prompt still filled it. On CPU one paper takes
+several minutes, and small local models follow the typology less reliably than the
+SAIA panel — use it for a quick look, not for study data. The server listens on
+127.0.0.1 only, so nobody else can spend your SAIA token through it.
+
 ## What needs the SAIA token
 
 | Phase | Needs | Notes |

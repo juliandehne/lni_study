@@ -220,6 +220,36 @@ def _ask_import_src():
     return v
 
 
+def _ask_web_saia_model():
+    v = input(f"    SAIA model (arg3, blank = {DEFAULT_MODEL}; the page can switch "
+              "models per upload): ").strip()
+    return v
+
+
+def _ask_web_ollama_model():
+    installed = _ollama_installed_models()
+    if installed:
+        print(f"    installed Ollama models: {', '.join(installed)}")
+    v = input("    Ollama model (arg3, blank = llama3.1:8b; a model that is not "
+              "installed is pulled on start): ").strip()
+    return v
+
+
+def _ask_web_cpu():
+    v = input("    force the CPU even if a GPU is available? [y/N]: ").strip().lower()
+    return "cpu" if v in ("y", "yes") else ""
+
+
+def _ollama_installed_models():
+    """Names from `ollama list`, or [] if Ollama is missing / not running."""
+    try:
+        out = subprocess.run(["ollama", "list"], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [ln.split()[0] for ln in out.splitlines()[1:] if ln.strip()]
+
+
 STAGES = [
     # ---- Setup ----
     Stage("deps", "Setup", "pip install -r requirements.txt (one-time)"),
@@ -307,6 +337,16 @@ STAGES = [
           "<set>_confirmed; tops up final from the corpus if short (needs token)",
           needs_token=True, uses_corpus=True,
           extras=[(3, _ask_full_n), (4, _ask_full_test)]),
+    # ---- Web annotator ----
+    Stage("webapp", "Web annotator",
+          "WEBSITE: upload a paper PDF in the browser and get the RS gate + all "
+          "typology categories annotated by SAIA (one call per paper; serves "
+          "http://127.0.0.1:8765, Ctrl+C stops it) (needs token)",
+          needs_token=True, extras=[(3, _ask_web_saia_model)]),
+    Stage("webapp-local", "Web annotator",
+          "same WEBSITE on a LOCAL Ollama model: GPU if Ollama finds one, else "
+          "CPU (the page shows which); nothing leaves the machine, NO token",
+          extras=[(3, _ask_web_ollama_model), (4, _ask_web_cpu)]),
     # ---- Utilities ----
     Stage("export", "Utilities",
           "DATA only: copy .workingset/results/goldstandard -> shared folder "

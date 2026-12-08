@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research software annotator</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #2f5fb3; --ok: #1f7a4d; --no: #a33a2b; --chip: #e9eef8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --card: #1d2128; --ink: #e6e9ef; --muted: #9aa3b2;
+            --line: #2e343e; --accent: #7aa2ec; --ok: #5cc493; --no: #ec8a7a; --chip: #26303f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 28px 8px; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 8px 28px 60px; }
+  .controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; }
+  select, input[type=number] { font: inherit; padding: 5px 8px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--card); color: var(--ink); }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; background: var(--card);
+    padding: 34px; text-align: center; cursor: pointer; transition: border-color .15s; }
+  #drop.over { border-color: var(--accent); }
+  #drop b { color: var(--accent); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px 20px; margin-top: 18px; }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .status { margin-top: 8px; font-size: 14px; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line);
+    border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;
+    vertical-align: -1px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .gate { display: flex; gap: 14px; align-items: baseline; margin: 14px 0 6px;
+    padding: 10px 12px; border-radius: 8px; background: var(--chip); }
+  .gate .v { font-weight: 600; }
+  .yes { color: var(--ok); } .nope { color: var(--no); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 8px; border-top: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td.dim { width: 22%; font-weight: 600; }
+  td.dim small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  td.cat { width: 26%; }
+  .chip { display: inline-block; background: var(--chip); border-radius: 12px; padding: 1px 9px;
+    margin: 0 4px 4px 0; font-size: 13px; cursor: help; }
+  .chip.new { border: 1px dashed var(--accent); }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; width: 70px; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  td.expl { font-size: 13.5px; white-space: pre-wrap; }
+  .sugg { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .err { color: var(--no); white-space: pre-wrap; }
+  details { margin-top: 10px; font-size: 13px; }
+  pre { white-space: pre-wrap; font-size: 12px; max-height: 300px; overflow: auto;
+    background: var(--bg); padding: 8px; border-radius: 6px; }
+  button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .warn { color: var(--no); font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Research software annotator</h1>
+  <div class="sub" id="backend">loading…</div>
+</header>
+<main>
+  <div class="controls">
+    <div><label for="model">Model</label><select id="model"></select></div>
+    <div><label for="maxchars">Paper text sent (chars)</label>
+      <input type="number" id="maxchars" min="2000" step="1000" style="width:110px"></div>
+  </div>
+  <div id="drop" tabindex="0">
+    <b>Drop a paper PDF here</b> or click to choose one (several at once is fine)
+    <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+  </div>
+  <div id="results"></div>
+</main>
+<script>
+let INFO = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function init() {
+  INFO = await (await fetch("/api/info")).json();
+  $("#backend").textContent = `${INFO.backend_desc} · ${INFO.dimensions.length} dimensions from category_schema.yaml`;
+  const sel = $("#model");
+  const models = INFO.models.includes(INFO.model) ? INFO.models : [INFO.model, ...INFO.models];
+  for (const m of models) sel.add(new Option(m, m, false, m === INFO.model));
+  $("#maxchars").value = INFO.max_text_chars;
+}
+
+const drop = $("#drop"), input = $("#file");
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") input.click(); };
+input.onchange = () => { [...input.files].forEach(upload); input.value = ""; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over");
+  [...e.dataTransfer.files].filter(f => /\.pdf$/i.test(f.name) || f.type === "application/pdf").forEach(upload); };
+
+async function upload(file) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<h2>${esc(file.name)}</h2><div class="status"><span class="spinner"></span>uploading…</div>`;
+  $("#results").prepend(card);
+  const q = new URLSearchParams({ filename: file.name, model: $("#model").value, max_chars: $("#maxchars").value });
+  try {
+    const r = await fetch("/api/annotate?" + q, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    poll(j.job, card);
+  } catch (e) {
+    card.querySelector(".status").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+}
+
+async function poll(id, card) {
+  const job = await (await fetch("/api/job/" + id)).json();
+  if (job.status === "queued" || job.status === "running") {
+    card.querySelector(".status").innerHTML =
+      `<span class="spinner"></span>${esc(job.stage)} · ${fmt(job.elapsed)}`;
+    setTimeout(() => poll(id, card), 1500);
+    return;
+  }
+  render(job, card);
+}
+
+const fmt = s => s < 60 ? `${s.toFixed(0)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+
+function chips(value, dim) {
+  if (value == null || value === "") return `<span class="meta">—</span>`;
+  return String(value).split(";").map(v => v.trim()).filter(Boolean).map(v => {
+    const desc = dim.categories[v];
+    return `<span class="chip${desc ? "" : " new"}" title="${esc(desc || "not an active category of the schema")}">${esc(v)}</span>`;
+  }).join("");
+}
+
+function bar(c) {
+  const x = Number(c);
+  if (!isFinite(x)) return "";
+  return `<div class="bar" title="certainty ${x.toFixed(2)}"><i style="width:${Math.max(0, Math.min(1, x)) * 100}%"></i></div>`;
+}
+
+function render(job, card) {
+  const p = job.paper || {}, r = job.result || {};
+  const head = `<h2>${esc(p.title || job.filename)}</h2>
+    <div class="meta">${esc(p.authors || "")}${p.authors ? " · " : ""}${esc(job.filename)} ·
+      ${esc(job.model)} · ${r._device ? esc(r._device) + " · " : ""}${fmt(job.elapsed)}</div>`;
+  if (job.status === "error") {
+    card.innerHTML = head + `<div class="status err">${esc(job.error)}</div>` +
+      (r.llm_raw_response ? `<details><summary>raw model answer</summary><pre>${esc(r.llm_raw_response)}</pre></details>` : "");
+    return;
+  }
+  const rs = Number(r.label_research_software) === 1;
+  let html = head;
+  if (r._truncated_prompt) html += `<div class="warn">The prompt filled the whole context window (${r._num_ctx} tokens); the end of the paper may have been cut. Lower “paper text sent”.</div>`;
+  html += `<div class="gate"><span>Research software?</span>
+    <span class="v ${rs ? "yes" : "nope"}">${rs ? "yes" : "no"}</span>
+    <span class="meta">certainty ${esc(r.label_research_software_certainty ?? "–")}</span></div>
+    <div class="expl" style="font-size:13.5px">${esc(r.label_research_software_explanation || "")}</div>`;
+  const hasTyp = INFO.dimensions.some(d => r[d.key + "_category"] != null && r[d.key + "_category"] !== "");
+  if (hasTyp) {
+    html += `<table><tr><th>Dimension</th><th>Category</th><th>Explanation</th></tr>`;
+    for (const d of INFO.dimensions) {
+      const sugg = r[d.key + "_new_suggestion"];
+      html += `<tr><td class="dim">${esc(d.label)}<small>${esc(d.question)}</small></td>
+        <td class="cat">${chips(r[d.key + "_category"], d)}${bar(r[d.key + "_certainty"])}</td>
+        <td class="expl">${esc(r[d.key + "_explanation"] || "")}
+          ${sugg ? `<div class="sugg">suggested new category: ${esc(sugg)}</div>` : ""}</td></tr>`;
+    }
+    html += `</table>`;
+  } else if (rs) {
+    html += `<div class="meta" style="margin-top:8px">The model returned no typology.</div>`;
+  } else {
+    html += `<div class="meta" style="margin-top:8px">Not research software, so no typology is annotated.</div>`;
+  }
+  html += `<details><summary>extracted abstract (${p.text_chars ?? "?"} chars of body text sent)</summary><pre>${esc(p.abstract || "—")}</pre></details>
+    <div style="margin-top:10px"><button class="dl">Download JSON</button></div>`;
+  card.innerHTML = html;
+  card.querySelector(".dl").onclick = () => {
+    const blob = new Blob([JSON.stringify({ file: job.filename, model: job.model, paper: p, annotation: r }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = job.filename.replace(/\.pdf$/i, "") + ".annotation.json";
+    a.click();
+  };
+}
+
+init();
+</script>
+</body>
+</html>

@@ -373,6 +373,8 @@ if /i "%~1"=="bench"        goto bench
 if /i "%~1"=="full"         goto full
 if /i "%~1"=="export"       goto export
 if /i "%~1"=="import"       goto import
+if /i "%~1"=="webapp"       goto webapp
+if /i "%~1"=="webapp-local" goto webapp_local
 echo Unknown step: %~1
 goto usage
 
@@ -961,6 +963,28 @@ if defined IMPORT_FAIL (
 )
 goto end
 
+REM ============================================================================
+:webapp
+REM  Paper annotator website (SAIA backend): upload a PDF in the browser, get the
+REM  RS gate + every typology dimension. One SAIA call per uploaded paper. The
+REM  token comes from SAIA_TOKEN (never put on the python command line); 3rd arg =
+REM  model id (blank = the pinned pipeline MODEL). Serves http://127.0.0.1:8765/
+set "WEB_MODEL=%MODEL%"
+if not "%~3"=="" set "WEB_MODEL=%~3"
+"%PY%" srcnnotate_webapp.py --backend saia --model "%WEB_MODEL%"
+goto end
+
+:webapp_local
+REM  Same website on a LOCAL Ollama model - no token, nothing leaves the machine.
+REM  Ollama uses the GPU when it finds one, else the CPU (the page shows which).
+REM  3rd arg = Ollama model (blank = llama3.1:8b; pulled on demand),
+REM  4th arg = "cpu" to force the CPU.
+set "WEB_ARGS="
+if not "%~3"=="" set "WEB_ARGS=--model %~3"
+if /i "%~4"=="cpu" set "WEB_ARGS=%WEB_ARGS% --cpu"
+"%PY%" srcnnotate_webapp.py --backend ollama %WEB_ARGS%
+goto end
+
 :usage
 echo.
 echo   run_pipeline.cmd ^<step^> [^<saia_token^>] [^<full_sample_n^>] [^<confirm_set^>] [^<confirm_target^>]
@@ -983,6 +1007,9 @@ echo          add a 2nd arg for a custom dest, or 'dry' to preview without copyi
 echo   import ^(inverse: pull .workingset/results/goldstandard ^<- shared P: folder^)
 echo          OVERWRITES local with the remote state; asks twice. 2nd arg = custom
 echo          source, or 'dry' to preview without copying.
+echo   webapp ^(website: upload a paper, get its categories; SAIA, 3rd arg = model^)
+echo   webapp-local ^(same website on a local Ollama model, GPU else CPU;
+echo          3rd arg = ollama model, 4th arg = 'cpu' to force the CPU^)
 echo.
 echo   SAIA token: pass as 2nd arg, or set SAIA_TOKEN in the environment, or
 echo   edit the placeholder at the top, or put SAIA_API_KEY in .env.
