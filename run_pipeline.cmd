@@ -223,7 +223,8 @@ REM  step and 'pools' refill aim for). Unlike FULL_N it is NOT overwritten by th
 REM  3rd arg, so for the 'full' step the 3rd arg can mean "how many to annotate"
 REM  while final is still kept topped up to FINAL_N papers.
 set "FINAL_N=500"
-set "CAP=2000"
+set "CAP=100000"
+if defined LNI_CAP set "CAP=%LNI_CAP%"
 REM  Short-paper cap: a paper with fewer than SHORT_PAGES pages is "short"
 REM  (abstracts / posters / front-matter the extractor + coders struggle with).
 REM  At most MAX_SHORT_FRAC of the \pool reservoir AND of the 'confirm' top-up draw
@@ -301,6 +302,7 @@ REM  A token given as the SECOND argument overrides the env var / placeholder.
 REM  Except for 'reconcile', which spends no token and uses args 2..4 itself
 REM  (a quoted empty token slot does not survive a PowerShell call).
 if /i not "%~1"=="reconcile" if not "%~2"=="" set "SAIA_TOKEN=%~2"
+if not "%SAIA_TOKEN%"=="<SAIA_TOKEN>" if not "%SAIA_TOKEN%"=="" set "SAIA_API_KEY=%SAIA_TOKEN%"
 REM  Pass --saia_token only when a real token was resolved (else Python uses .env).
 set "TOKEN_ARG="
 if not "%SAIA_TOKEN%"=="<SAIA_TOKEN>" if not "%SAIA_TOKEN%"=="" set "TOKEN_ARG=--saia_token %SAIA_TOKEN%"
@@ -336,7 +338,7 @@ echo.
 echo ====================== lni_study pipeline - config ======================
 echo   step          : %~1
 echo   coder         : %CODER%
-echo   model         : %MODEL%
+echo   legacy model pin: %MODEL%  [not used by mode 22]
 if /i not "%ADVANCE_MODEL%"=="%MODEL%" echo   loop model    : %ADVANCE_MODEL%   [advance / round / reannotate only]
 echo   ckpt family   : %MODEL_FAMILY%   [names the checkpoint files; exact id goes in their `model` column]
 echo   corpus (PDFs) : %CORPUS%   [read-only source]
@@ -435,7 +437,7 @@ REM  from .workingset\final by the 'full' step's TEST run.
 "%PY%" src\pool_manager.py --mode refill --corpus "%CORPUS%" --workroot "%DATA%\.workingset" ^
   --min_score %MIN_SCORE% --narrow %NARROW% --gold %GOLD% --final %FINAL_N% --cap %CAP% ^
   --short_pages %SHORT_PAGES% --max_short_frac %MAX_SHORT_FRAC%
-goto end
+exit /b %errorlevel%
 
 :confirm
 REM  E - OPTIONAL: LLM-confirm a working set (%CSET%) in batches of 50, keeping
@@ -708,106 +710,22 @@ if not "%~5"=="" set "BENCH_CODER=--coder %~5"
   --pdf_folder "%DATA%\.workingset\gold_confirmed" ^
   --out_dir "%DATA%\results\model_selection" ^
   %BENCH_LIMIT% %BENCH_CODER% %BENCH_MODE% %TOKEN_ARG%
-goto end
+exit /b %errorlevel%
 
 :full
-REM  Phase C - final study: annotate likely-research-software papers, per model.
-REM  Needs token. --no_stage: the working set already lives on a fast local disc.
-REM  Run once per model, then aggregate (majority vote): repeat with
-REM  --model llama-... / gemma-... and --run run_2 / run_3.
-REM
-REM  Two new decisions (filled by pipeline_menu.py, or passed positionally):
-REM    3rd arg = HOW MANY papers to annotate:
-REM               * real run : blank = ALL of .workingset\final; a number = a
-REM                            stratified --sample of that many from final.
-REM               * test run : the size of the pretest subset (blank -> 5).
-REM    4th arg = "test" -> this run is a TEST. A stratified subset of
-REM               .workingset\final is drawn into .workingset\full_study_pretest
-REM               and THAT folder is annotated, so the pretest gets its own
-REM               folder-derived checkpoint and never touches the real study.
-REM
-REM  Pool sufficiency (both real and test): before annotating, the final set is
-REM  checked and topped up from the corpus if it is short (pool_manager). Final's
-REM  canonical size is %FINAL_N% (NOT the 3rd arg); delete .workingset\final and
-REM  re-run 'estimate'/'pools' to reselect the underlying draw.
-REM     run_pipeline.cmd full ^<token^> 50            (real: annotate 50 of final)
-REM     run_pipeline.cmd full ^<token^> 5 test        (test: 5-paper pretest subset)
-set "IS_TEST="
-if /i "%~4"=="test" set "IS_TEST=1"
+REM  Mode 22 uses a Python orchestrator so errors cannot be lost in CMD parsing.
+REM  Target = confirmed positives, or "all" = every eligible final/pool candidate.
+REM  Token is inherited in the environment. No token is written to the command line.
+set "FULL_TEST_ARG="
+if /i "%~4"=="test" set "FULL_TEST_ARG=--test"
 set "FULL_SAMPLE=%~3"
-
-REM  --- WHICH models annotate the final study is the ONE model choice in this
-REM  pipeline that is decided empirically: the 'bench' step (LLM selection) scores
-REM  the candidates against the human goldstandard and writes the top-3 PANEL to
-REM  results\model_selection\model_selection.json. preflight.py reads it and prints
-REM  the panel as a comma-separated list, LEAD FIRST, on stdout (its provenance note
-REM  goes to stderr, hence 2^>nul below); if no bake-off has been run, it prints the
-REM  single pin %MODEL% and nothing changes.
-REM  Deliberately scoped to THIS step: the narrowing loop and the goldstandard steps
-REM  keep %MODEL%, because their checkpoint filenames carry the model family and
-REM  repointing them mid-study would orphan the annotations already collected.
-REM  The ^"..^" wrapper around the back-quoted command is required, not decoration:
-REM  with a QUOTED interpreter path ("%PY%" ...) cmd mis-parses the plain
-REM  `"%PY%" ...` form, the loop body never runs, and STUDY_PANEL would silently
-REM  keep the pin - i.e. the bake-off result would be ignored without any error.
-set "STUDY_PANEL=%MODEL%"
-for /f "usebackq delims=" %%M in (`^""%PY%" src\preflight.py --print_selected_panel --data_root "%DATA%" 2^>nul^"`) do set "STUDY_PANEL=%%M"
-echo --- final-study panel: %STUDY_PANEL% ---
-if /i not "%STUDY_PANEL%"=="%MODEL%" (
-  echo     ^(chosen by the 'bench' LLM selection, lead first; the pin is %MODEL%^)
-  echo     Every paper is annotated by EACH panel model and merged by MAJORITY VOTE,
-  echo     so this run costs one API call per paper PER MODEL. Per-model answers are
-  echo     kept next to the checkpoint in annotations_*_votes.csv.
-)
-
-if defined IS_TEST goto full_test
-goto full_real
-
-:full_real
-REM  The full study now CONFIRMS on the fly: it annotates final (full typology) and
-REM  keeps drawing (topping up from \pool) until %FULL_NEED% papers are LLM-confirmed
-REM  research software, instead of annotating a fixed sample that may yield fewer RS
-REM  papers. The 3rd arg is therefore the number of CONFIRMED RS papers wanted (blank
-REM  -> %FINAL_N%). The progress bar tracks confirmed/target; confirmed PDFs land in
-REM  .workingset\final_confirmed (checkpoint tag 'finalconfirm_<model>_<prompt>_run_1').
-set "FULL_NEED=%FULL_SAMPLE%"
-if "%FULL_NEED%"=="" set "FULL_NEED=%FINAL_N%"
-echo --- ensuring .workingset\final holds at least %FULL_NEED% candidate(s) ^(refill from corpus if short^) ---
-"%PY%" src\pool_manager.py --mode ensure-final --corpus "%CORPUS%" --workroot "%DATA%\.workingset" ^
-  --min_score %MIN_SCORE% --narrow %NARROW% --gold %GOLD% --final %FINAL_N% --cap %CAP% ^
-  --short_pages %SHORT_PAGES% --max_short_frac %MAX_SHORT_FRAC% --need %FULL_NEED%
-if not exist "%DATA%\.workingset\final\manifest.csv" goto full_no_final
-echo --- final study: confirming %FULL_NEED% research-software paper^(s^) from final ^(+\pool topup^) ---
-"%PY%" src\confirm_positives.py --set final --pool pool --target %FULL_NEED% ^
-  --models %STUDY_PANEL% --run run_1 --short_pages %SHORT_PAGES% --max_short_frac %MAX_SHORT_FRAC% %TOKEN_ARG%
-goto end
-
-:full_test
-REM  TEST run: same on-the-fly confirm behaviour on an isolated subset. Draw
-REM  %PRETEST_N% papers from final into full_study_pretest, then confirm toward
-REM  %PRETEST_N% RS papers (topping up from \final so the pretest can still reach the
-REM  target if its own draw is RS-thin). Confirmed PDFs -> full_study_pretest_confirmed
-REM  (checkpoint tag 'full_study_pretestconfirm_...'), never touching the real study.
-set "PRETEST_N=%FULL_SAMPLE%"
-if "%PRETEST_N%"=="" set "PRETEST_N=5"
-echo --- TEST run: drawing %PRETEST_N% paper^(s^) from .workingset\final into .workingset\full_study_pretest ---
-"%PY%" src\pool_manager.py --mode draw-pretest --corpus "%CORPUS%" --workroot "%DATA%\.workingset" ^
-  --min_score %MIN_SCORE% --narrow %NARROW% --gold %GOLD% --final %FINAL_N% --cap %CAP% ^
-  --short_pages %SHORT_PAGES% --max_short_frac %MAX_SHORT_FRAC% --pretest_n %PRETEST_N%
-if not exist "%DATA%\.workingset\full_study_pretest\manifest.csv" goto full_no_pretest
-echo --- TEST run: confirming up to %PRETEST_N% research-software paper^(s^) ^(+\final topup^) ---
-"%PY%" src\confirm_positives.py --set full_study_pretest --pool final --target %PRETEST_N% ^
-  --models %STUDY_PANEL% --run run_1 --short_pages %SHORT_PAGES% --max_short_frac %MAX_SHORT_FRAC% %TOKEN_ARG%
-goto end
-
-:full_no_final
-echo .workingset\final could not be prepared - check the corpus path or run 'estimate' first.
-goto end
-
-:full_no_pretest
-echo .workingset\full_study_pretest could not be prepared ^(is .workingset\final empty?^) -
-echo   run 'estimate'/'pools' or check the corpus path, then retry.
-goto end
+if "%FULL_SAMPLE%"=="" set "FULL_SAMPLE=%FINAL_N%"
+if /i "%~4"=="test" if "%~3"=="" set "FULL_SAMPLE=5"
+"%PY%" src\run_full_study.py --data-root "%DATA%" --corpus "%CORPUS%" ^
+  --sample "%FULL_SAMPLE%" %FULL_TEST_ARG% --min-score %MIN_SCORE% ^
+  --narrow %NARROW% --gold %GOLD% --final %FINAL_N% --cap %CAP% ^
+  --short-pages %SHORT_PAGES% --max-short-frac %MAX_SHORT_FRAC%
+exit /b %errorlevel%
 
 :export
 REM  Utility - copy the generated working files (.workingset, results, goldstandard)

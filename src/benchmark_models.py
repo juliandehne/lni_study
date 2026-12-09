@@ -93,6 +93,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -134,6 +135,11 @@ DEFAULT_CANDIDATES = [
     "qwen3.5-122b-a10b",
     "openai-gpt-oss-120b",
     "llama-3.3-70b-instruct",
+    "gemma-4-31b-it",
+    "qwen3.8-27b",
+    "glm-5.3-flash",
+    "deepseek-v4.1-flash-1017",
+    "eurollm-22b-instruct-2512",
 ]
 
 # Decoding parameters — identical to annotate_lni/confirm_positives, so a model's
@@ -566,7 +572,7 @@ def annotate_with_model(client, model: str, papers: dict[str, dict], ids: list[s
     Writes after EVERY paper: at 10 requests/minute a full slate runs for hours,
     and a run that dies at paper 300 must not throw away 299 answers."""
     df = load_predictions(out_path)
-    done = set(df["id"].astype(str)) if len(df) else set()
+    done = {pid for pid, pred in to_pred_map(df).items() if not pred["_error"]}
     todo = [pid for pid in ids if pid not in done]
     print(f"\n[{model}] {len(done)} already predicted, {len(todo)} to go "
           f"-> {out_path.name}")
@@ -593,7 +599,7 @@ def annotate_with_model(client, model: str, papers: dict[str, dict], ids: list[s
         }
         row.update(flat)
         rows.append(row)
-        df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+        df = pd.concat([df[df["id"].astype(str) != pid], pd.DataFrame([row])], ignore_index=True)
         alni._write_checkpoint(df, out_path, alni.CHECKPOINT_COLUMNS)
         if flat.get("llm_error"):
             pbar.set_postfix_str("last: ERROR")
@@ -668,8 +674,12 @@ def write_reports(out_dir: Path, payload: dict, results: list[dict],
                   cat_rows: list[dict], cmp_rows: list[dict]) -> dict[str, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     sel_path = out_dir / SELECTION_FILENAME
-    sel_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False),
-                        encoding="utf-8")
+    if sel_path.exists():
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        shutil.copy2(sel_path, sel_path.with_name(f"model_selection.{stamp}.bak.json"))
+    tmp_selection = sel_path.with_suffix(".json.tmp")
+    tmp_selection.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_selection, sel_path)
 
     # Long scores table: one row per (model, metric). Long rather than wide because
     # the slate changes between runs and a wide table would change shape with it.
@@ -877,8 +887,15 @@ def main() -> None:
         ids = sorted(picked[:args.limit])
 
     n_acc = sum(1 for p in ids if gate[p] == 1)
-    models = ([m.strip() for m in args.models.split(",") if m.strip()]
-              if args.models else list(DEFAULT_CANDIDATES))
+    requested = args.models or os.getenv("LNI_BENCH_MODELS")
+    models = list(dict.fromkeys(m.strip() for m in requested.split(",") if m.strip())) if requested else list(DEFAULT_CANDIDATES)
+    if args.score_only and not requested:
+        for path in sorted(out_dir.glob("predictions_*.csv")):
+            cached = load_predictions(path)
+            if "model" in cached:
+                models.extend(str(m) for m in cached["model"].dropna().unique() if str(m) not in models)
+    if not ids:
+        raise SystemExit("[bench] No goldstandard PDFs matched; check the gold PDF directory.")
 
     print(f"[config] goldstandard : {shared_folder}  (coder `{coder}`)")
     print(f"[config] gold PDFs    : {pdf_folder}")
@@ -906,12 +923,27 @@ def main() -> None:
             if unknown:
                 print(f"[bench] NOT served by SAIA, skipping: {', '.join(unknown)}")
                 models = [m for m in models if m in catalogue]
+            if not requested and len(models) < args.panel_size:
+                # Catalogues change. If the preferred slate is too small, offer
+                # recognisable text-generation models from the *live* catalogue.
+                # The cost/confirmation prompt still precedes all paid calls.
+                families = ("gemma", "qwen", "glm", "deepseek", "eurollm", "llama", "meta-llama", "mistral", "openai-gpt-oss", "gpt-oss")
+                excluded = ("embed", "rerank", "audio", "omni", "vision", "image", "speech", "moderation", "tts", "coder")
+                extra = [m for m in catalogue if m not in models and m.lower().startswith(families)
+                         and not any(k in m.lower() for k in excluded)]
+                models += extra[:max(0, args.panel_size + 1 - len(models))]
+                if extra:
+                    print(f"[bench] expanded live text-model slate: {', '.join(models)}")
             if not models:
                 raise SystemExit("[bench] none of the requested models is served; "
                                  "see `python src/preflight.py --list_models`.")
         else:
-            print("[bench] model catalogue unavailable - candidates NOT verified.")
+            if not args.dry_run:
+                raise SystemExit("[bench] model catalogue unavailable; check token and endpoint before benchmarking.")
+            print("[bench] dry run: model catalogue unavailable; candidates NOT verified.")
 
+        if len(models) < args.panel_size and not args.dry_run:
+            raise SystemExit(f"[bench] Only {len(models)} eligible served models for {args.panel_size} seats. Set LNI_BENCH_MODELS to a comma-separated list from preflight --list_models.")
         calls = len(ids) * len(models)
         # 200 requests/hour is the binding limit for anything past the first 20 min.
         eta_h = calls / 200.0
@@ -940,7 +972,7 @@ def main() -> None:
         client = OpenAI(api_key=token,
                         base_url=(args.saia_endpoint or os.getenv("SAIA_API_ENDPOINT")
                                   or preflight.DEFAULT_SAIA_ENDPOINT),
-                        timeout=300.0)
+                        timeout=300.0, max_retries=0)
         limiter = alni.RateLimiter()  # ONE limiter: the quota is per token, not per model
         for model in models:
             annotate_with_model(client, model, papers, ids, system_prompt,
@@ -1034,6 +1066,8 @@ def main() -> None:
     print()
     for label in ("report", "selection", "scores", "categories", "comparison"):
         print(f"Saved: {paths[label]}")
+    if len(panel) < args.panel_size:
+        raise SystemExit("[bench] INCOMPLETE: fewer models passed coverage than required for the panel.")
 
 
 if __name__ == "__main__":

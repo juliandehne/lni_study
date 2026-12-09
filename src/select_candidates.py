@@ -192,7 +192,9 @@ def write_manifest(workroot: Path, name: str, rows: list[dict]) -> Path:
     e.g. the moment a set fills AND again at the end of the scan)."""
     manifest = workroot / name / "manifest.csv"
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows, columns=MANIFEST_COLUMNS).to_csv(manifest, index=False)
+    tmp = manifest.with_suffix(".csv.tmp")
+    pd.DataFrame(rows, columns=MANIFEST_COLUMNS).to_csv(tmp, index=False)
+    os.replace(tmp, manifest)
     return manifest
 
 
@@ -309,10 +311,10 @@ def main() -> None:
 
     # Sets the <=max_short_frac short-paper cap is enforced on while filling.
     short_cap_sets = {s.strip() for s in args.short_cap_sets.split(",") if s.strip()}
-    unknown = short_cap_sets - {name for name, _ in targets}
+    unknown = short_cap_sets - {"narrow", "gold", "final", "pool"}
     if unknown:
         raise SystemExit(
-            f"--short_cap_sets names unknown/empty set(s) {sorted(unknown)}; "
+            f"--short_cap_sets names unknown set(s) {sorted(unknown)}; "
             f"valid sets are {[name for name, _ in targets]}.")
 
     workroot = Path(args.workroot).resolve()
