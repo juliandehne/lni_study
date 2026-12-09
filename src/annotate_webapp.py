@@ -29,6 +29,9 @@ the page spends your token. Stdlib only (http.server), no extra dependencies.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -138,30 +141,54 @@ def ollama_pull(model: str) -> bool:
 # =============================================================================
 
 class SaiaBackend:
+    """SAIA with an optional SERVER token plus per-request USER tokens.
+
+    A token typed into the page wins over the server's. Each token gets its own
+    OpenAI client and RateLimiter (SAIA's 10/min, 200/h limit is per key), keyed
+    by a hash so the token itself is never used as a dict key, logged or stored
+    in a job."""
     name = "saia"
 
-    def __init__(self, token: str, endpoint: str, model: str, max_tokens: int | None):
-        from openai import OpenAI
-        self.client = OpenAI(api_key=token, base_url=endpoint, timeout=300.0)
+    def __init__(self, token: str | None, endpoint: str, model: str,
+                 max_tokens: int | None):
+        self.server_token = token or None
         self.endpoint = endpoint
         self.model = model
         self.max_tokens = max_tokens
-        self.rate = al.RateLimiter()  # SAIA: 10/min, 200/h
+        self._clients: dict[str, tuple] = {}
+        self._lock = threading.Lock()
 
-    def models(self) -> list[str]:
+    def _client(self, token: str | None):
+        token = token or self.server_token
+        if not token:
+            raise PermissionError("no SAIA token: enter your own token on the page")
+        key = hashlib.sha256(token.encode()).hexdigest()
+        with self._lock:
+            if key not in self._clients:
+                from openai import OpenAI
+                self._clients[key] = (OpenAI(api_key=token, base_url=self.endpoint,
+                                             timeout=300.0), al.RateLimiter())
+            return self._clients[key]
+
+    def models(self, token: str | None = None) -> list[str]:
         try:
-            return sorted(m.id for m in self.client.models.list().data)
+            client, _ = self._client(token)
+            return sorted(m.id for m in client.models.list().data)
         except Exception:
-            return [self.model]
+            return []
 
     def describe(self) -> str:
         return f"SAIA ({self.endpoint})"
 
-    def annotate(self, paper: dict, model: str, system_prompt: str, template: str) -> dict:
+    def annotate(self, paper: dict, model: str, system_prompt: str, template: str,
+                 token: str | None = None) -> dict:
         try:
-            flat = al.classify_paper(self.client, paper, model, system_prompt, template,
-                                     TEMPERATURE, SEED, TOP_P, self.rate,
+            client, rate = self._client(token)
+            flat = al.classify_paper(client, paper, model, system_prompt, template,
+                                     TEMPERATURE, SEED, TOP_P, rate,
                                      max_tokens=self.max_tokens)
+        except PermissionError as e:
+            return {"llm_error": str(e)}
         except SystemExit as e:  # classify_paper exits on a bad token
             return {"llm_error": str(e)}
         return {**flat, "_device": "SAIA (remote)"}
@@ -178,7 +205,9 @@ class OllamaBackend:
         self.force_cpu = force_cpu
         self.num_ctx_max = num_ctx_max
 
-    def models(self) -> list[str]:
+    server_token = None
+
+    def models(self, token: str | None = None) -> list[str]:
         return ollama_models(self.base) or [self.model]
 
     def describe(self) -> str:
@@ -190,7 +219,8 @@ class OllamaBackend:
         need = (len(system_prompt) + len(user_prompt)) // 3 + (self.max_tokens or 8192) + 512
         return min(self.num_ctx_max, max(8192, -(-need // 2048) * 2048))
 
-    def annotate(self, paper: dict, model: str, system_prompt: str, template: str) -> dict:
+    def annotate(self, paper: dict, model: str, system_prompt: str, template: str,
+                 token: str | None = None) -> dict:
         user_prompt = al.fill_user_prompt(template, paper)
         num_ctx = self.num_ctx_for(system_prompt, user_prompt)
         options = {"temperature": TEMPERATURE, "seed": SEED, "top_p": TOP_P,
@@ -228,14 +258,28 @@ class OllamaBackend:
 # Jobs (one annotation at a time; the page polls /api/job/<id>)
 # =============================================================================
 
+JOB_TTL_S = 3600        # finished jobs (and their results) are forgotten after 1 h
+MAX_OPEN_JOBS = 20      # queued + running, across all users
+
+
 class App:
-    def __init__(self, backend, max_text_chars: int, prompt_path: Path):
+    def __init__(self, backend, max_text_chars: int, prompt_path: Path, workers: int = 1,
+                 password: str | None = None):
         self.backend = backend
         self.max_text_chars = max_text_chars
         self.system_prompt, self.template = al.load_prompt_template(prompt_path)
         self.jobs: dict[str, dict] = {}
-        self.run_lock = threading.Lock()  # serialise LLM calls
+        self.slots = threading.Semaphore(max(1, workers))  # parallel LLM calls
+        self.password = password or None
         self.workdir = Path(tempfile.mkdtemp(prefix="lni_webapp_"))
+
+    def _expire(self) -> None:
+        cutoff = time.time() - JOB_TTL_S
+        for jid in [j for j, job in self.jobs.items() if job.get("finished", 1e18) < cutoff]:
+            self.jobs.pop(jid, None)
+
+    def open_jobs(self) -> int:
+        return sum(1 for j in self.jobs.values() if j["status"] in ("queued", "running"))
 
     def schema_info(self) -> dict:
         dims = []
@@ -247,19 +291,24 @@ class App:
                                         if k not in t["deprecated"]}})
         return {"backend": self.backend.name, "backend_desc": self.backend.describe(),
                 "model": self.backend.model, "models": self.backend.models(),
+                "server_token": bool(self.backend.server_token),
                 "max_text_chars": self.max_text_chars, "dimensions": dims,
                 "rse_definition": cat.RSE_DEFINITION}
 
-    def submit(self, filename: str, data: bytes, model: str, max_chars: int) -> str:
-        jid = uuid.uuid4().hex[:12]
+    def submit(self, filename: str, data: bytes, model: str, max_chars: int,
+               token: str | None) -> str:
+        self._expire()
+        jid = uuid.uuid4().hex  # unguessable: the job id is the only key to a result
         self.jobs[jid] = {"id": jid, "filename": filename, "status": "queued",
-                          "stage": "waiting for the model", "started": time.time(),
+                          "stage": "waiting for a free slot", "started": time.time(),
                           "model": model}
-        threading.Thread(target=self._run, args=(jid, data, model, max_chars),
+        # The token travels only as a thread argument - never into self.jobs.
+        threading.Thread(target=self._run, args=(jid, data, model, max_chars, token),
                          daemon=True).start()
         return jid
 
-    def _run(self, jid: str, data: bytes, model: str, max_chars: int) -> None:
+    def _run(self, jid: str, data: bytes, model: str, max_chars: int,
+             token: str | None = None) -> None:
         job = self.jobs[jid]
         try:
             folder = self.workdir / jid
@@ -274,9 +323,10 @@ class App:
             job["paper"]["text_chars"] = len(paper.get("text") or "")
             if paper.get("extraction_failed") or not (paper.get("text") or "").strip():
                 raise RuntimeError("no text could be extracted (scanned PDF without OCR?)")
-            with self.run_lock:
+            with self.slots:
                 job.update(stage=f"annotating with {model}", llm_started=time.time())
-                result = self.backend.annotate(paper, model, self.system_prompt, self.template)
+                result = self.backend.annotate(paper, model, self.system_prompt,
+                                               self.template, token=token)
             job["result"] = result
             job["status"] = "error" if result.get("llm_error") else "done"
             if result.get("llm_error"):
@@ -309,8 +359,39 @@ def make_handler(app: App):
             self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8"),
                        "application/json; charset=utf-8")
 
+        def _authorized(self) -> bool:
+            """HTTP Basic auth when WEBAPP_PASSWORD is set (any user name).
+            Answers 401 itself when the password is missing or wrong."""
+            if not app.password:
+                return True
+            hdr = self.headers.get("Authorization", "")
+            if hdr.startswith("Basic "):
+                try:
+                    _, _, given = base64.b64decode(hdr[6:]).decode("utf-8").partition(":")
+                    if hmac.compare_digest(given.encode(), app.password.encode()):
+                        return True
+                except Exception:
+                    pass
+            body = b"password required"
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="RS annotator", charset="UTF-8"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return False
+
+        def _user_token(self) -> str | None:
+            tok = (self.headers.get("X-SAIA-Token") or "").strip()
+            return tok or None
+
         def do_GET(self):
             path = urlparse(self.path).path
+            if path == "/healthz":  # for Docker / the proxy; no auth, no secrets
+                return self._send(200, b"ok", "text/plain")
+            if not self._authorized():
+                return
+            if path == "/api/models":
+                return self._json({"models": app.backend.models(self._user_token())})
             if path in ("/", "/index.html"):
                 self._send(200, (STATIC_DIR / "index.html").read_bytes(),
                            "text/html; charset=utf-8")
@@ -328,8 +409,16 @@ def make_handler(app: App):
 
         def do_POST(self):
             url = urlparse(self.path)
+            if not self._authorized():
+                return
             if url.path != "/api/annotate":
                 return self._json({"error": "not found"}, 404)
+            token = self._user_token()
+            if app.backend.name == "saia" and not (token or app.backend.server_token):
+                return self._json({"error": "this server has no SAIA token: enter your "
+                                            "own token at the top of the page"}, 400)
+            if app.open_jobs() >= MAX_OPEN_JOBS:
+                return self._json({"error": "server busy, try again in a few minutes"}, 429)
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > MAX_UPLOAD_BYTES:
                 return self._json({"error": f"upload must be 1 B - {MAX_UPLOAD_BYTES >> 20} MB"}, 400)
@@ -343,12 +432,27 @@ def make_handler(app: App):
                 max_chars = int(q.get("max_chars", [app.max_text_chars])[0])
             except ValueError:
                 max_chars = app.max_text_chars
-            self._json({"job": app.submit(name, data, model, max_chars)})
+            self._json({"job": app.submit(name, data, model, max_chars, token)})
 
     return Handler
 
 
 # =============================================================================
+
+def read_secret(name: str) -> str | None:
+    """A secret from <NAME>_FILE (Docker / compose secrets are files under
+    /run/secrets), then /run/secrets/<name lowercase>, then the <NAME> env var.
+    Files win: they do not show up in `docker inspect` or the process env."""
+    candidates = [os.environ.get(f"{name}_FILE"), f"/run/secrets/{name.lower()}"]
+    for path in filter(None, candidates):
+        f = Path(path)
+        if f.is_file():
+            val = f.read_text(encoding="utf-8").strip()
+            if val:
+                return val
+    val = (os.environ.get(name) or "").strip()
+    return val if val and val != "<SAIA_TOKEN>" else None
+
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Upload a paper, get the RSE typology annotated.")
@@ -356,7 +460,11 @@ def main() -> None:
     p.add_argument("--model", default=None,
                    help=f"model id (saia default {preflight.DEFAULT_MODEL}, "
                         f"ollama default {DEFAULT_OLLAMA_MODEL})")
-    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--port", type=int, default=int(os.environ.get("WEBAPP_PORT", 8765)))
+    p.add_argument("--host", default=os.environ.get("WEBAPP_HOST", "127.0.0.1"),
+                   help="interface to listen on; 0.0.0.0 inside a container (default 127.0.0.1)")
+    p.add_argument("--workers", type=int, default=int(os.environ.get("WEBAPP_WORKERS", 0)),
+                   help="papers annotated in parallel (default: saia 4, ollama 1)")
     p.add_argument("--saia_endpoint", default=None)
     p.add_argument("--ollama_url", default=os.environ.get("OLLAMA_HOST_URL", DEFAULT_OLLAMA_URL))
     p.add_argument("--cpu", action="store_true", help="ollama: force CPU even if a GPU exists")
@@ -370,15 +478,25 @@ def main() -> None:
                         "spend thousands of tokens thinking before the JSON)")
     p.add_argument("--prompt_template", default=str(al.DEFAULT_PROMPT))
     p.add_argument("--no_browser", action="store_true")
+    p.add_argument("--no_prompt", action="store_true",
+                   help="never ask for a token on the console (servers, containers)")
     args = p.parse_args()
 
+    password = read_secret("WEBAPP_PASSWORD")
+    public = args.host not in ("127.0.0.1", "localhost", "::1")
+
     if args.backend == "saia":
-        token = (os.environ.get("SAIA_TOKEN") or os.environ.get("SAIA_API_KEY") or "").strip()
-        if not token or token == "<SAIA_TOKEN>":
+        token = read_secret("SAIA_TOKEN") or read_secret("SAIA_API_KEY")
+        if not token and not args.no_prompt and sys.stdin.isatty():
             import getpass
-            token = getpass.getpass("SAIA token (input hidden): ").strip()
-            if not token:
-                raise SystemExit("No SAIA token; use --backend ollama for a local model.")
+            token = getpass.getpass("SAIA token (input hidden; blank = every user enters "
+                                    "their own on the page): ").strip() or None
+        if public and token and not password:
+            raise SystemExit(
+                "Refusing to serve a SERVER SAIA token on a public interface without a "
+                "password: anyone reaching the page could spend it. Set WEBAPP_PASSWORD "
+                "(or WEBAPP_PASSWORD_FILE), or drop the server token so each user brings "
+                "their own.")
         endpoint = (args.saia_endpoint or os.environ.get("SAIA_API_ENDPOINT")
                     or al.DEFAULT_SAIA_ENDPOINT)
         backend = SaiaBackend(token, endpoint, args.model or preflight.DEFAULT_MODEL,
@@ -392,7 +510,7 @@ def main() -> None:
         have = ollama_models(base)
         if model not in have and f"{model}:latest" not in have:
             print(f"Model '{model}' is not pulled yet (have: {', '.join(have) or 'none'}).")
-            if sys.stdin.isatty() and input("Pull it now? [Y/n] ").strip().lower() not in ("n", "no"):
+            if not args.no_prompt and sys.stdin.isatty() and input("Pull it now? [Y/n] ").strip().lower() not in ("n", "no"):
                 if not ollama_pull(model):
                     raise SystemExit("ollama pull failed.")
             else:
@@ -400,12 +518,18 @@ def main() -> None:
         backend = OllamaBackend(base, model, args.max_tokens, args.cpu, args.num_ctx_max)
         max_chars = 16000 if args.max_text_chars is None else args.max_text_chars
 
-    app = App(backend, max_chars, Path(args.prompt_template))
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(app))
-    url = f"http://127.0.0.1:{args.port}/"
+    workers = args.workers or (4 if args.backend == "saia" else 1)
+    app = App(backend, max_chars, Path(args.prompt_template), workers, password)
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(app))
+    shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    url = f"http://{shown}:{args.port}/"
     print("\n================ lni_study paper annotator ================")
     print(f"  backend : {backend.describe()}")
     print(f"  model   : {backend.model}")
+    if args.backend == "saia":
+        print(f"  token   : {'server token + users may enter their own' if token else 'none - every user enters their own'}")
+    print(f"  listen  : {args.host}:{args.port}  ({workers} parallel)"
+          f"{'  password-protected' if password else ''}")
     print(f"  schema  : {len(cat.DIMENSIONS)} dimensions from prompts/category_schema.yaml")
     print(f"  open    : {url}")
     print("  stop    : Ctrl+C")

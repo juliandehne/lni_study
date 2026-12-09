@@ -1,0 +1,52 @@
+# Paper annotator website on a server: the app + Caddy for automatic HTTPS.
+# Full walkthrough (incl. how the secrets work): DEPLOY.md
+#
+#   1. put the token / password into ./secrets/ (see secrets/README.md)
+#   2. echo "DOMAIN=annotator.example.org" > .env.deploy
+#   3. docker compose --env-file .env.deploy up -d --build
+
+services:
+  annotator:
+    build: .
+    image: lni-annotator:latest
+    restart: unless-stopped
+    # Each secret is mounted read-only as a FILE at /run/secrets/<name>; the app
+    # reads /run/secrets/saia_token and /run/secrets/webapp_password itself.
+    # Nothing is put into environment variables (those show up in `docker inspect`).
+    secrets:
+      - saia_token
+      - webapp_password
+    environment:
+      WEBAPP_WORKERS: "4"            # papers annotated in parallel
+    read_only: true                  # container filesystem is immutable ...
+    tmpfs:
+      - /tmp                         # ... except /tmp (uploads, response log)
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8765"                       # reachable by caddy only, not from outside
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - annotator
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. in .env.deploy}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data             # TLS certificates (keep across restarts)
+      - caddy_config:/config
+
+secrets:
+  saia_token:
+    file: ./secrets/saia_token.txt       # may be EMPTY: users then enter their own token
+  webapp_password:
+    file: ./secrets/webapp_password.txt  # REQUIRED when saia_token is not empty
+
+volumes:
+  caddy_data:
+  caddy_config:

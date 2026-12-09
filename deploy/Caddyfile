@@ -1,0 +1,22 @@
+# Caddy fetches and renews a Let's Encrypt certificate for $DOMAIN by itself
+# (ports 80 and 443 must be reachable and DNS must point at this server).
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 60MB
+	}
+	# Annotations take minutes; keep the proxy from cutting long requests.
+	reverse_proxy annotator:8765 {
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	# No `log` directive on purpose: Caddy then writes no access log, so the
+	# X-SAIA-Token / Authorization headers are never written anywhere.
+}

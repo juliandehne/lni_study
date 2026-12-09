@@ -390,6 +390,11 @@ several minutes, and small local models follow the typology less reliably than t
 SAIA panel — use it for a quick look, not for study data. The server listens on
 127.0.0.1 only, so nobody else can spend your SAIA token through it.
 
+Users can also enter their **own SAIA token** on the page (it then wins over the
+server's; "remember in this browser" keeps it in local storage). To host the page
+on a server with Docker, HTTPS and the token as a Docker secret, see
+[DEPLOY.md](DEPLOY.md).
+
 ## What needs the SAIA token
 
 | Phase | Needs | Notes |

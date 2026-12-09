@@ -69,7 +69,11 @@
 </header>
 <main>
   <div class="controls">
-    <div><label for="model">Model</label><select id="model"></select></div>
+    <div id="tokenbox" hidden><label for="token">Your SAIA token <span id="tokenhint"></span></label>
+      <input type="password" id="token" autocomplete="off" spellcheck="false" style="width:260px"
+             placeholder="paste token">
+      <label style="display:inline;margin-left:6px"><input type="checkbox" id="remember"> remember in this browser</label></div>
+    <div><label for="model">Model <span id="modelnote" style="color:var(--no)"></span></label><select id="model"></select></div>
     <div><label for="maxchars">Paper text sent (chars, 0 = whole paper)</label>
       <input type="number" id="maxchars" min="0" step="1000" style="width:110px"></div>
   </div>
@@ -87,13 +91,44 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 async function init() {
   INFO = await (await fetch("/api/info")).json();
   $("#backend").textContent = `${INFO.backend_desc} · ${INFO.dimensions.length} dimensions from category_schema.yaml`;
-  const sel = $("#model");
-  // models.list only returns what this token may use; a pinned model missing from it would 403.
-  const usable = INFO.models.includes(INFO.model);
-  for (const m of INFO.models) sel.add(new Option(m, m, false, usable && m === INFO.model));
-  if (!usable && INFO.backend === "saia")
-    $("#backend").textContent += ` · default model ${INFO.model} is not available to this token`;
   $("#maxchars").value = INFO.max_text_chars;
+  if (INFO.backend === "saia") {
+    $("#tokenbox").hidden = false;
+    $("#tokenhint").textContent = INFO.server_token
+      ? "(optional - blank uses the server's token)" : "(required - this server has none)";
+    const saved = localStorage.getItem("saiaToken");
+    if (saved) { $("#token").value = saved; $("#remember").checked = true; }
+    $("#token").onchange = () => { saveToken(); loadModels(); };
+    $("#remember").onchange = saveToken;
+  }
+  await loadModels();
+}
+
+function saveToken() {
+  if ($("#remember").checked && $("#token").value.trim()) localStorage.setItem("saiaToken", $("#token").value.trim());
+  else localStorage.removeItem("saiaToken");
+}
+
+// The token goes in a header (never the URL, so it stays out of proxy logs).
+const tokenHeaders = () => { const t = $("#token").value.trim(); return t ? { "X-SAIA-Token": t } : {}; };
+
+// models.list only returns what the token may use; a pinned model missing from it would 403.
+async function loadModels() {
+  const sel = $("#model"), keep = sel.value;
+  let models = INFO.models;
+  if (INFO.backend === "saia" && $("#token").value.trim()) {
+    models = (await (await fetch("/api/models", { headers: tokenHeaders() })).json()).models || [];
+  }
+  sel.innerHTML = "";
+  const note = $("#modelnote");
+  if (!models.length) {
+    note.textContent = INFO.backend === "saia" ? "no models - check the token" : "";
+    return;
+  }
+  const pick = models.includes(keep) ? keep : (models.includes(INFO.model) ? INFO.model : models[0]);
+  for (const m of models) sel.add(new Option(m, m, false, m === pick));
+  note.textContent = INFO.backend === "saia" && !models.includes(INFO.model)
+    ? `pipeline default ${INFO.model} is not available to this token` : "";
 }
 
 const drop = $("#drop"), input = $("#file");
@@ -112,7 +147,7 @@ async function upload(file) {
   $("#results").prepend(card);
   const q = new URLSearchParams({ filename: file.name, model: $("#model").value, max_chars: $("#maxchars").value });
   try {
-    const r = await fetch("/api/annotate?" + q, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+    const r = await fetch("/api/annotate?" + q, { method: "POST", body: file, headers: { "Content-Type": "application/pdf", ...tokenHeaders() } });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.statusText);
     poll(j.job, card);

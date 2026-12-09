@@ -1,0 +1,9 @@
+# Dependencies of the paper annotator website ONLY (src/annotate_webapp.py and
+# the pipeline modules it imports). Used by the Dockerfile; the full pipeline
+# needs requirements.txt.
+pymupdf>=1.24.0        # PDF text extraction (AGPL-3.0)
+openai>=1.40.0         # SAIA client (OpenAI-compatible)
+python-dotenv>=1.0.0
+pandas>=2.2.0          # imported by annotate_lni
+tqdm>=4.66.0
+ruamel.yaml>=0.18.0    # reads prompts/category_schema.yaml

@@ -1,0 +1,10 @@
+# Allow-list: the image needs only the code, the prompts/schema and the deps.
+# Everything else (papers, .workingset, results, goldstandard, .env, secrets/)
+# stays out of the build context - it is private study data or a secret.
+*
+!requirements-webapp.txt
+!prompts/
+!src/
+src/**/__pycache__
+src/test_stubs/
+src/inspection.yaml
