@@ -1,0 +1,19 @@
+{
+  "id": "lni-typology",
+  "title": "What Research Software do Computer Scientists Build? A Typology and Corpus Study of the Lecture Notes in Informatics",
+  "authors": [
+    "Julian Dehne"
+  ],
+  "repo": "https://github.com/juliandehne/lni_study",
+  "type": "journal",
+  "status": "drafting",
+  "builds_on": [],
+  "preprint": null,
+  "target": {
+    "venue": "EMSE",
+    "decided": false,
+    "note": "working assumption (2026-11-26); ICSE vs. EMSE still open in TODO.md"
+  },
+  "alternatives": [],
+  "updated": "2026-11-26"
+}

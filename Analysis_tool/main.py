@@ -85,6 +85,23 @@ def form(reg, dir_, coder, sub, switch=False):
     return antec, conseq
 
 
+def matching_example_papers(hypothesis, codings):
+    """Return only papers satisfying the entire antecedent AND consequent.
+
+    codings: {"J": {paper_id: "cat1;cat2;..."}, "L": {...}}
+    The same check works for both J -> L and L -> J rules.
+    """
+    shared_ids = codings["J"].keys() & codings["L"].keys()
+    return sorted(
+        paper_id for paper_id in shared_ids
+        if all(
+            set(required_categories) <= set(codings[coder][paper_id].split(";"))
+            for side in ("antecedent", "consequent")
+            for coder, required_categories in hypothesis[side].items()
+        )
+    )
+
+
 if __name__ == '__main__':
 
     ####################################################################################################################
@@ -196,7 +213,6 @@ if __name__ == '__main__':
                 if not filterung in ['j', 'n']:
                     raise "Error, illegal input!!!"
 
-
                 hypotheses = [
                     hypothesis for hypothesis in hypotheses
                     if hypothesis["q_value"] <= 0.05 and hypothesis["n_antecedent"] >= 5 and \
@@ -215,21 +231,21 @@ if __name__ == '__main__':
                 )
 
                 hypotheses = hypotheses[:int(anz)]
+                codings = {'J': J_dict_list, 'L': L_dict_list}
                 for hypothesis in hypotheses:
+                    # Positive examples must satisfy ALL conditions on BOTH sides.
+                    matching_ids = matching_example_papers(hypothesis, codings)
 
-                    set_ = [key for key in J_dict_list.keys()
-                             if (set(hypothesis["antecedent"]['J']) <= set(J_dict_list[key].split(';'))
-                                 and hypothesis["consequent"]['L'].intersection(set(L_dict_list[key].split(';')))) != set()] \
-                             if list(hypothesis["antecedent"].keys())[0] == 'J' else \
-                            [key for key in L_dict_list.keys()
-                             if (set(hypothesis["antecedent"]['L']) <= set(L_dict_list[key].split(';'))
-                                 and hypothesis["consequent"]['J'].intersection(set(J_dict_list[key].split(';'))))]
+                    # A discrepancy points to a separate issue in hypothesis_tester.
+                    if len(matching_ids) != hypothesis["n_joint"]:
+                        print(f"WARNUNG: Die Hypothese hat n_joint={hypothesis['n_joint']}, "
+                              f"aber {len(matching_ids)} tatsächlich passende Publikationen.")
 
-                    if not set_:
-                        break
-
-                    papes = np.random.choice(set_, min(int(anz_2), len(set_)), False)
-                    hypothesis["example_papers"] = papes
+                    # No 'break': even hypotheses without matches get an empty list.
+                    sample_size = min(int(anz_2), len(matching_ids))
+                    hypothesis["example_papers"] = np.random.choice(
+                        matching_ids, size=sample_size, replace=False
+                    ).tolist()
 
                 hypotheses.sort(
                     key=lambda h: (

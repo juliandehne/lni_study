@@ -33,8 +33,19 @@ lni31/GI-Proceedings.31-10,alice,software_lifecycle,entwurf;implementierung;test
 lni31/GI-Proceedings.31-10,alice,software_type,insufficient_information,False,numerical_mathematical,0.9
 lni31/GI-Proceedings.31-10,alice,techstack,insufficient_information,False,conceptual,0.8
 lni31/GI-Proceedings.31-10,alice,evaluation,testing;benchmarking,False,testing;benchmarking,0.9
-lni220/2257,alice,label_research_software,0,False,1.0,0.95
 lni194/287,alice,label_research_software,0,False,1.0,0.9
+lni214/185,alice,label_research_software,1,False,1.0,0.95
+lni214/185,alice,research_position,product_result,False,datenanalyse,0.9
+lni214/185,alice,software_lifecycle,entwurf;implementierung;testen_qualitaetssicherung;deployment_betrieb,False,entwurf;implementierung;testen_qualitaetssicherung;deployment_betrieb,0.9
+lni214/185,alice,software_type,library_package,False,numerical_mathematical,0.85
+lni214/185,alice,techstack,c_cpp;sql_db;hpc_parallel_computing,True,c_cpp,1.0
+lni214/185,alice,evaluation,testing,False,testing,0.95
+lni94/GI-Proceedings-94-1,alice,label_research_software,1,False,1.0,0.95
+lni94/GI-Proceedings-94-1,alice,research_position,product_result,False,visualisierung_dissemination,0.9
+lni94/GI-Proceedings-94-1,alice,software_lifecycle,anforderungen;entwurf;implementierung;deployment_betrieb,False,anforderungen;entwurf;implementierung;deployment_betrieb,0.9
+lni94/GI-Proceedings-94-1,alice,software_type,full_stack_application,False,full_stack_application,0.9
+lni94/GI-Proceedings-94-1,alice,techstack,insufficient_information,False,javascript_web;sql_db,0.7
+lni94/GI-Proceedings-94-1,alice,evaluation,conceptual_evaluation,False,planned;conceptual_evaluation,0.8
 lni373/B2-1,alice,label_research_software,1,False,1.0,0.95
 lni373/B2-1,alice,research_position,human_facing_intervention,False,human_facing_intervention,0.9
 lni373/B2-1,alice,software_lifecycle,entwurf;implementierung;testen_qualitaetssicherung,False,entwurf;implementierung;testen_qualitaetssicherung;deployment_betrieb,0.9
@@ -71,12 +82,6 @@ lni318/swm2021-04,alice,software_lifecycle,projektdefinition;entwurf;implementie
 lni318/swm2021-04,alice,software_type,full_stack_application,False,full_stack_application,0.9
 lni318/swm2021-04,alice,techstack,python;sql_db,False,python;sql_db,0.95
 lni318/swm2021-04,alice,evaluation,conceptual_evaluation;planned,False,conceptual_evaluation;planned,0.8
-lni360/B8-2,alice,label_research_software,1,False,1.0,0.95
-lni360/B8-2,alice,research_position,formal_verification,False,formal_verification,0.95
-lni360/B8-2,alice,software_lifecycle,entwurf;implementierung;testen_qualitaetssicherung,False,entwurf;implementierung;testen_qualitaetssicherung,0.9
-lni360/B8-2,alice,software_type,library_package,False,library_package,0.9
-lni360/B8-2,alice,techstack,java_jvm,False,java_jvm,0.7
-lni360/B8-2,alice,evaluation,benchmarking,False,testing,0.95
 lni136/189,alice,label_research_software,1,False,1.0,1.0
 lni136/189,alice,research_position,datenanalyse,False,datenanalyse,1.0
 lni136/189,alice,software_lifecycle,implementierung;deployment_betrieb,False,implementierung;testen_qualitaetssicherung;deployment_betrieb,0.9
@@ -142,12 +147,6 @@ lni165/286,alice,software_type,numerical_mathematical,False,simulation_framework
 lni165/286,alice,techstack,java_jvm,False,java_jvm,0.8
 lni165/286,alice,evaluation,performance_evaluation,False,performance_evaluation;testing,0.95
 lni368/infos2025_wi_1,alice,label_research_software,0,False,1.0,0.9
-lni279/B1-65,alice,label_research_software,1,False,1.0,0.9
-lni279/B1-65,alice,research_position,proof_of_concept_product;formal_verification,False,product_result,0.95
-lni279/B1-65,alice,software_lifecycle,entwurf;implementierung;testen_qualitaetssicherung,False,entwurf;implementierung;testen_qualitaetssicherung,0.9
-lni279/B1-65,alice,software_type,insufficient_information,False,library_package;simulation_framework,0.8
-lni279/B1-65,alice,techstack,insufficient_information,False,c_cpp,0.7
-lni279/B1-65,alice,evaluation,insufficient_information,False,testing;performance_evaluation,0.8
 lni71/GI-Proceedings.71-13,alice,label_research_software,1,False,1.0,0.95
 lni71/GI-Proceedings.71-13,alice,research_position,proof_of_concept_product,False,simulation_modellierung,1.0
 lni71/GI-Proceedings.71-13,alice,software_lifecycle,entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,0.9
@@ -202,12 +201,6 @@ lni361/BTW2025-50,alice,software_type,middleware_service,False,middleware_servic
 lni361/BTW2025-50,alice,techstack,insufficient_information,False,java_jvm,0.7
 lni361/BTW2025-50,alice,evaluation,conceptual_evaluation,False,testing;conceptual_evaluation,0.9
 lni133/81,alice,label_research_software,0,False,1.0,0.9
-lni338/45,alice,label_research_software,1,False,1.0,0.95
-lni338/45,alice,research_position,datenerhebung,False,product_result,0.95
-lni338/45,alice,software_lifecycle,entwurf;implementierung,False,implementierung;testen_qualitaetssicherung,0.9
-lni338/45,alice,software_type,script,False,full_stack_application,0.7
-lni338/45,alice,techstack,insufficient_information,False,python,0.5
-lni338/45,alice,evaluation,planned,False,testing,0.8
 lni55/GI-Proceedings.55-17,alice,label_research_software,1,False,1.0,0.95
 lni55/GI-Proceedings.55-17,alice,research_position,product_result,False,product_result,1.0
 lni55/GI-Proceedings.55-17,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,projektdefinition;anforderungen;entwurf;implementierung;testen_qualitaetssicherung;deployment_betrieb,0.95
@@ -241,6 +234,12 @@ lni42/GI-Proceedings.42-10,alice,label_research_software,0,False,1.0,0.9
 313/C1-1,alice,software_type,full_stack_application,False,full_stack_application,1.0
 313/C1-1,alice,techstack,javascript_web;sql_db,False,javascript_web;sql_db,1.0
 313/C1-1,alice,evaluation,conceptual_evaluation,False,conceptual_evaluation,0.9
+316/DELFI_2021_187-192,alice,label_research_software,1,False,1.0,0.95
+316/DELFI_2021_187-192,alice,research_position,product_result,False,product_result,0.95
+316/DELFI_2021_187-192,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung;testen_qualitaetssicherung,False,projektdefinition;anforderungen;entwurf;implementierung;testen_qualitaetssicherung,1.0
+316/DELFI_2021_187-192,alice,software_type,middleware_service,False,full_stack_application;plugin_extension;middleware_service,0.98
+316/DELFI_2021_187-192,alice,techstack,php,False,javascript_web;sql_db;csharp_dotnet;php,0.95
+316/DELFI_2021_187-192,alice,evaluation,conceptual_evaluation;testing,False,conceptual_evaluation;testing,0.9
 316/DELFI_2021_205-216,alice,label_research_software,0,False,1.0,0.95
 316/DELFI_2021_85-90,alice,label_research_software,0,False,1.0,0.9
 316/DELFI_2021_91-96,alice,label_research_software,1,False,1.0,0.9
@@ -262,12 +261,7 @@ lni101/199,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;impl
 lni101/199,alice,software_type,domain_specific_language,False,domain_specific_language,0.95
 lni101/199,alice,techstack,xml_xsd,False,xml_xsd,1.0
 lni101/199,alice,evaluation,conceptual_evaluation,False,conceptual_evaluation,0.8
-lni101/47,alice,label_research_software,1,False,1.0,0.9
-lni101/47,alice,research_position,product_result,False,product_result,0.95
-lni101/47,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,projektdefinition;entwurf;implementierung,0.9
-lni101/47,alice,software_type,full_stack_application,False,full_stack_application,0.95
-lni101/47,alice,techstack,flash_animation_tools,False,flash_animation_tools,1.0
-lni101/47,alice,evaluation,insufficient_information,False,planned,0.8
+lni101/47,alice,label_research_software,0,False,1.0,0.9
 lni103/542,alice,label_research_software,1,False,1.0,0.95
 lni103/542,alice,research_position,product_result,False,product_result,1.0
 lni103/542,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,1.0
@@ -280,19 +274,7 @@ lni104/103,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;impl
 lni104/103,alice,software_type,middleware_service;plugin_extension,False,full_stack_application;middleware_service,0.95
 lni104/103,alice,techstack,xml_xsd,False,xml_xsd;javascript_web,0.85
 lni104/103,alice,evaluation,conceptual_evaluation,False,conceptual_evaluation;testing,0.9
-lni105/251,alice,label_research_software,1,False,1.0,0.9
-lni105/251,alice,research_position,formal_verification,False,formal_verification,0.9
-lni105/251,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,testen_qualitaetssicherung,0.8
-lni105/251,alice,software_type,full_stack_application,False,numerical_mathematical,0.85
-lni105/251,alice,techstack,formal_specification_languages,False,insufficient_information,1.0
-lni105/251,alice,evaluation,insufficient_information,False,,0.0
 lni106/101,alice,label_research_software,0,False,1.0,0.9
-lni106/297,alice,label_research_software,1,False,1.0,0.9
-lni106/297,alice,research_position,product_result,False,product_result,0.95
-lni106/297,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,0.98
-lni106/297,alice,software_type,middleware_service,False,middleware_service,0.95
-lni106/297,alice,techstack,java_jvm;xml_xsd,False,java_jvm;xml_xsd,0.98
-lni106/297,alice,evaluation,conceptual_evaluation,False,testing,0.9
 lni106/337,alice,label_research_software,1,False,1.0,0.95
 lni106/337,alice,research_position,product_result,False,product_result,0.95
 lni106/337,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,projektdefinition;anforderungen;entwurf;implementierung,1.0
@@ -336,6 +318,12 @@ lni110/247,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;impl
 lni110/247,alice,software_type,analysis_pipeline,False,analysis_pipeline,0.9
 lni110/247,alice,techstack,insufficient_information,False,c_cpp,1.0
 lni110/247,alice,evaluation,testing;performance_evaluation,False,testing;performance_evaluation,1.0
+lni110/58,alice,label_research_software,1,False,1.0,0.95
+lni110/58,alice,research_position,product_result,False,product_result,1.0
+lni110/58,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,projektdefinition;entwurf;implementierung;testen_qualitaetssicherung,1.0
+lni110/58,alice,software_type,plugin_extension;full_stack_application,False,full_stack_application;plugin_extension;middleware_service,1.0
+lni110/58,alice,techstack,php;java_jvm;xml_xsd,True,java_jvm;javascript_web;php;sql_db;xml_xsd,1.0
+lni110/58,alice,evaluation,planned,False,planned;testing,1.0
 lni113/147,alice,label_research_software,1,False,1.0,0.9
 lni113/147,alice,research_position,product_result,False,product_result,0.95
 lni113/147,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,projektdefinition;anforderungen;entwurf,0.9
@@ -434,18 +422,18 @@ lni375/GIL_2026_Herterich_92-103,alice,software_lifecycle,entwurf;implementierun
 lni375/GIL_2026_Herterich_92-103,alice,software_type,ml_model,False,ml_model;analysis_pipeline,1.0
 lni375/GIL_2026_Herterich_92-103,alice,techstack,insufficient_information,False,python,0.9
 lni375/GIL_2026_Herterich_92-103,alice,evaluation,empirical_study,False,benchmarking;performance_evaluation;empirical_study,1.0
+lni287/GIL_2019_Potts_155-160,alice,label_research_software,1,False,1.0,1.0
+lni287/GIL_2019_Potts_155-160,alice,research_position,datenerhebung,False,datenanalyse,0.9
+lni287/GIL_2019_Potts_155-160,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung;deployment_betrieb,False,projektdefinition;anforderungen;entwurf;implementierung;deployment_betrieb,1.0
+lni287/GIL_2019_Potts_155-160,alice,software_type,full_stack_application,False,full_stack_application,1.0
+lni287/GIL_2019_Potts_155-160,alice,techstack,javascript_web;php;sql_db,False,javascript_web;php;sql_db,1.0
+lni287/GIL_2019_Potts_155-160,alice,evaluation,planned,False,empirical_study;planned,0.95
 lni290/D1-4,alice,label_research_software,1,False,1.0,1.0
 lni290/D1-4,alice,research_position,proof_of_concept_product,False,product_result,0.95
 lni290/D1-4,alice,software_lifecycle,entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,1.0
 lni290/D1-4,alice,software_type,plugin_extension,False,plugin_extension;library_package,0.9
 lni290/D1-4,alice,techstack,java_jvm;c_cpp,False,java_jvm;c_cpp,1.0
 lni290/D1-4,alice,evaluation,performance_evaluation,False,performance_evaluation;benchmarking,1.0
-lni297/DELFI2019_320_Dungeons___DFAs,alice,label_research_software,1,False,1.0,1.0
-lni297/DELFI2019_320_Dungeons___DFAs,alice,research_position,product_result,False,product_result,1.0
-lni297/DELFI2019_320_Dungeons___DFAs,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,projektdefinition;entwurf;implementierung,1.0
-lni297/DELFI2019_320_Dungeons___DFAs,alice,software_type,full_stack_application,False,full_stack_application,0.9
-lni297/DELFI2019_320_Dungeons___DFAs,alice,techstack,javascript_web,False,javascript_web,0.95
-lni297/DELFI2019_320_Dungeons___DFAs,alice,evaluation,insufficient_information,False,conceptual_evaluation,0.8
 lni314/B1-9,alice,label_research_software,1,False,1.0,1.0
 lni314/B1-9,alice,research_position,proof_of_concept_product,False,product_result,0.95
 lni314/B1-9,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,1.0
@@ -458,12 +446,6 @@ lni225/121,alice,software_lifecycle,entwurf;implementierung,False,entwurf;implem
 lni225/121,alice,software_type,plugin_extension,False,plugin_extension,1.0
 lni225/121,alice,techstack,xml_xsd,False,java_jvm,0.9
 lni225/121,alice,evaluation,empirical_study;planned,False,testing,0.8
-lni332/paper36,alice,label_research_software,1,False,1.0,1.0
-lni332/paper36,alice,research_position,product_result,False,product_result,0.95
-lni332/paper36,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,0.9
-lni332/paper36,alice,software_type,full_stack_application,False,full_stack_application,0.85
-lni332/paper36,alice,techstack,insufficient_information,False,insufficient_information,1.0
-lni332/paper36,alice,evaluation,empirical_study,False,empirical_study;testing,0.95
 lni89/GI-Proceedings-89-14,alice,label_research_software,1,False,1.0,0.95
 lni89/GI-Proceedings-89-14,alice,research_position,proof_of_concept_product,False,product_result,0.9
 lni89/GI-Proceedings-89-14,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung,False,projektdefinition;anforderungen;entwurf;implementierung,0.85
@@ -472,7 +454,7 @@ lni89/GI-Proceedings-89-14,alice,techstack,insufficient_information,False,insuff
 lni89/GI-Proceedings-89-14,alice,evaluation,insufficient_information,False,conceptual_evaluation,0.7
 lni331/B2-4,alice,label_research_software,1,False,1.0,1.0
 lni331/B2-4,alice,research_position,proof_of_concept_product,False,datenanalyse,1.0
-lni331/B2-4,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,implementierung;testen_qualitaetssicherung,1.0
+lni331/B2-4,alice,software_lifecycle,projektdefinition;implementierung,False,implementierung;testen_qualitaetssicherung,1.0
 lni331/B2-4,alice,software_type,analysis_pipeline,False,analysis_pipeline,1.0
 lni331/B2-4,alice,techstack,python,False,python,1.0
 lni331/B2-4,alice,evaluation,benchmarking;performance_evaluation,False,benchmarking;performance_evaluation;testing,1.0
@@ -488,12 +470,6 @@ lni50/GI-Proceedings.50-20,alice,software_lifecycle,projektdefinition;entwurf;im
 lni50/GI-Proceedings.50-20,alice,software_type,middleware_service,False,middleware_service,0.9
 lni50/GI-Proceedings.50-20,alice,techstack,c_cpp,False,c_cpp;click_modular_router,1.0
 lni50/GI-Proceedings.50-20,alice,evaluation,performance_evaluation,False,performance_evaluation;empirical_study,1.0
-lni36/GI-Proceedings.36-17,alice,label_research_software,1,False,1.0,1.0
-lni36/GI-Proceedings.36-17,alice,research_position,product_result,False,product_result,1.0
-lni36/GI-Proceedings.36-17,alice,software_lifecycle,projektdefinition;anforderungen;entwurf;implementierung;deployment_betrieb,False,projektdefinition;anforderungen;entwurf;implementierung;testen_qualitaetssicherung,1.0
-lni36/GI-Proceedings.36-17,alice,software_type,full_stack_application;middleware_service;domain_specific_language,False,full_stack_application;middleware_service,1.0
-lni36/GI-Proceedings.36-17,alice,techstack,java_jvm;ada,True,java_jvm;ada,1.0
-lni36/GI-Proceedings.36-17,alice,evaluation,insufficient_information,False,testing;performance_evaluation,0.9
 lni326/trustai_03,alice,label_research_software,1,False,1.0,1.0
 lni326/trustai_03,alice,research_position,datenanalyse,False,datenanalyse,1.0
 lni326/trustai_03,alice,software_lifecycle,projektdefinition;entwurf;implementierung;testen_qualitaetssicherung,False,entwurf;implementierung;testen_qualitaetssicherung,1.0
@@ -501,12 +477,6 @@ lni326/trustai_03,alice,software_type,ml_model;analysis_pipeline;full_stack_appl
 lni326/trustai_03,alice,techstack,python,False,python,1.0
 lni326/trustai_03,alice,evaluation,testing;empirical_study,False,testing;benchmarking;empirical_study,1.0
 lni356/Moritz-Kreinsen,alice,label_research_software,0,False,1.0,1.0
-lni52/GI.-.Proceedings.52-48,alice,label_research_software,1,False,1.0,1.0
-lni52/GI.-.Proceedings.52-48,alice,research_position,product_result,False,product_result,0.95
-lni52/GI.-.Proceedings.52-48,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,entwurf;implementierung,0.9
-lni52/GI.-.Proceedings.52-48,alice,software_type,full_stack_application,False,full_stack_application,0.85
-lni52/GI.-.Proceedings.52-48,alice,techstack,insufficient_information,False,insufficient_information,1.0
-lni52/GI.-.Proceedings.52-48,alice,evaluation,insufficient_information,False,,1.0
 lni133/110,alice,label_research_software,1,False,1.0,1.0
 lni133/110,alice,research_position,product_result,False,product_result,1.0
 lni133/110,alice,software_lifecycle,anforderungen;entwurf;implementierung,False,entwurf;implementierung,1.0
@@ -538,12 +508,6 @@ lni299/GIL_2020_Klose_133-138,alice,software_type,full_stack_application;middlew
 lni299/GIL_2020_Klose_133-138,alice,techstack,sql_db;xml_xsd,False,xml_xsd;sql_db,0.9
 lni299/GIL_2020_Klose_133-138,alice,evaluation,insufficient_information,False,conceptual_evaluation;empirical_study,0.85
 lni322/DELFI_2022_013,alice,label_research_software,0,False,1.0,1.0
-lni308/379 DELFI2020_paper_38,alice,label_research_software,1,False,1.0,1.0
-lni308/379 DELFI2020_paper_38,alice,research_position,human_facing_intervention,False,human_facing_intervention,1.0
-lni308/379 DELFI2020_paper_38,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,projektdefinition;entwurf;implementierung,1.0
-lni308/379 DELFI2020_paper_38,alice,software_type,full_stack_application,False,full_stack_application,1.0
-lni308/379 DELFI2020_paper_38,alice,techstack,csharp_dotnet;javascript_web,False,javascript_web;csharp_dotnet,0.9
-lni308/379 DELFI2020_paper_38,alice,evaluation,planned,False,usability_study;planned,1.0
 lni173/41,alice,label_research_software,1,False,1.0,1.0
 lni173/41,alice,research_position,proof_of_concept_product,False,simulation_modellierung,0.95
 lni173/41,alice,software_lifecycle,projektdefinition;entwurf;implementierung,False,entwurf;implementierung;testen_qualitaetssicherung,1.0
