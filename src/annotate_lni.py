@@ -356,7 +356,7 @@ def _complete_with_retries(client, paper_id, model, system_prompt, user_prompt,
     parsed response dict on success, or an {'llm_error', 'llm_raw_response'} dict
     on any failure (timeout, retries exhausted, truncation, bad JSON)."""
     MAX_RETRIES = 5
-    BASE_DELAY = 1.0
+    BASE_DELAY = 3.0
     log = response_log()
     log.info("REQUEST id=%s model=%s prompt_chars=%d max_tokens=%s",
              paper_id, model, len(user_prompt or ""), max_tokens)
@@ -396,10 +396,7 @@ def _complete_with_retries(client, paper_id, model, system_prompt, user_prompt,
             # Bad/expired token affects every call -- stop the whole run now.
             raise SystemExit(f"SAIA authentication failed (check your token): {e}")
         except APITimeoutError:
-            # A single call already waited the full client timeout (300s); don't
-            # burn 5x that retrying -- record and move on to the next paper.
-            tqdm.write(f"id={paper_id}: timeout after 300s, skipping")
-            log.warning("TIMEOUT id=%s after 300s, skipping", paper_id)
+            # Defer the paper for the next run rather than blocking five minutes repeatedly.
             return {"llm_error": "APITimeoutError", "llm_raw_response": None}
         except (RateLimitError, InternalServerError, APIConnectionError) as e:
             # Transient: 429 rate limit, 5xx server error (e.g. the 500 that used
@@ -421,6 +418,11 @@ def _complete_with_retries(client, paper_id, model, system_prompt, user_prompt,
             log.warning("APIError id=%s %s skipping: %s", paper_id, type(e).__name__, e)
             return {"llm_error": f"{type(e).__name__}: {e}", "llm_raw_response": None}
 
+        if not response.choices:
+            gave_up = _retry_or_give_up("empty choices", "no completion choices", None)
+            if gave_up is not None:
+                return gave_up
+            continue
         choice = response.choices[0]
         raw_content = choice.message.content
         finish = getattr(choice, "finish_reason", None)
@@ -459,7 +461,10 @@ def _complete_with_retries(client, paper_id, model, system_prompt, user_prompt,
         except json.JSONDecodeError as e:
             tqdm.write(f"id={paper_id}: {e}")
             log.warning("PARSE-FAIL id=%s %s raw=%r", paper_id, e, _clip(raw_content))
-            return {"llm_error": f"JSON parse error: {e}", "llm_raw_response": raw_content}
+            gave_up = _retry_or_give_up("JSON parse error", str(e), raw_content)
+            if gave_up is not None:
+                return gave_up
+            continue
 
     # Defensive: the loop only falls through here if every attempt hit a retryable
     # path without _retry_or_give_up returning a give-up dict (shouldn't happen).
@@ -477,7 +482,17 @@ def classify_paper(client, paper, model, system_prompt, user_prompt_template,
                                  rate_limiter, max_tokens)
     if "llm_error" in out:
         return out
-    return flatten_annotation(out)
+    try:
+        flat = flatten_annotation(out)
+        label = flat.get("label_research_software")
+        if str(label).strip().lower() not in ("0", "1", "0.0", "1.0", "true", "false", "ja", "nein", "yes", "no"):
+            raise ValueError("missing/invalid research-software gate")
+        flat["label_research_software"] = int(str(label).strip().lower() in ("1", "1.0", "true", "ja", "yes"))
+        if flat["label_research_software"] == 1 and any(not str(flat.get(f"{d}_category") or "").strip() for d in cat.DIMENSIONS):
+            raise ValueError("missing typology dimension in positive annotation")
+        return flat
+    except (ValueError, TypeError, AttributeError) as exc:
+        return {"llm_error": f"invalid annotation: {exc}", "llm_raw_response": json.dumps(out, ensure_ascii=False)}
 
 
 def _fill_json_skeleton(dims: list[str]) -> str:
@@ -1335,7 +1350,7 @@ def main() -> None:
         done_ids = set(ck["id"].dropna().tolist())
         print(f"  resuming: {len(done_ids)} paper(s) already in the checkpoint will be skipped.")
 
-    client = OpenAI(api_key=saia_api_key, base_url=base_url, timeout=300.0)
+    client = OpenAI(api_key=saia_api_key, base_url=base_url, timeout=300.0, max_retries=0)
     rate_limiter = RateLimiter()
     temperature, seed, top_p = 0, 42, 1.0
 

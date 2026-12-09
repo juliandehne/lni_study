@@ -41,6 +41,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -128,10 +129,10 @@ def report_sets(workroot: Path, args) -> None:
         tgt_s = "-" if target is None else str(target)
         if target is None:
             status = "" if set_dir.exists() else "(absent)"
-        elif disk >= target:
+        elif man is not None and man >= target:
             status = "OK"
         else:
-            status = f"SHORT by {target - disk}"
+            status = f"SHORT by {target - (man or 0)} (manifest)"
         print(f"    {name:<18}{disk:>9}{man_s:>11}{conf_s:>12}{tgt_s:>9}   {status}")
     print("    (confirmed = papers LLM-coded as research software in <set>_confirmed; "
           "may exceed on_disk\n     because the confirm/full step tops up from \\pool. "
@@ -154,7 +155,7 @@ def run_estimator(args, final_target: int) -> int:
         print(f"  [refill] corpus not reachable ({corpus}); skipping the draw. "
               "Reporting only.")
         return 1
-    cap = max(args.cap, args.narrow + args.gold + final_target)
+    cap = max(args.cap, args.narrow + args.gold + final_target + 1)
     cmd = [
         sys.executable, str(SELECT_CANDIDATES),
         "--corpus", str(corpus),
@@ -177,13 +178,15 @@ def ensure_final(workroot: Path, args, need: int) -> int:
     """Guarantee `.workingset/final` holds at least `need` papers, refilling from
     the corpus if short. Returns the final paper count after any refill."""
     final_dir = workroot / "final"
-    have = count_pdfs(final_dir)
+    have = count_manifest(final_dir) or 0
     if have >= need:
         print(f"  [ensure-final] final has {have} paper(s) >= {need} needed — no refill.")
         return have
     print(f"  [ensure-final] final has {have} paper(s) < {need} needed — refilling.")
-    run_estimator(args, final_target=max(args.final, need))
-    have = count_pdfs(final_dir)
+    rc = run_estimator(args, final_target=max(args.final, need))
+    if rc:
+        raise SystemExit(f"[ensure-final] estimator failed (exit {rc}); refusing to use stale manifests.")
+    have = count_manifest(final_dir) or 0
     if have < need:
         print(f"  [ensure-final] WARNING: final still holds only {have} paper(s) "
               f"(< {need}). The corpus may be exhausted at score>={args.min_score}.")
@@ -201,7 +204,8 @@ def draw_pretest(workroot: Path, args) -> int:
     final_dir = workroot / "final"
     ensure_final(workroot, args, need=n)
 
-    pdfs = sorted(final_dir.rglob("*.pdf"))
+    pdfs = sorted(final_dir / Path(r["rel_path"]) for r in _manifest_by_id(final_dir).values()
+                  if (final_dir / Path(r["rel_path"])).is_file())
     if not pdfs:
         print(f"  [draw-pretest] no PDFs under {final_dir}; nothing to draw. "
               "Run 'estimate' (or check the corpus path) first.")
@@ -274,7 +278,7 @@ def main() -> None:
         description="Report and refill the lni_study working-set pools, and draw "
                     "the full-study pretest subset. No SAIA token is ever used.")
     parser.add_argument("--mode", required=True,
-                        choices=["report", "refill", "ensure-final", "draw-pretest"],
+                        choices=["report", "refill", "ensure-final", "prepare-study", "draw-pretest"],
                         help="report sizes / refill short sets / ensure final size / "
                              "draw the pretest subset from final.")
     parser.add_argument("--corpus", default=os.environ.get("LNI_CORPUS"),
@@ -314,6 +318,26 @@ def main() -> None:
         print("\n  After refill:")
         report_sets(workroot, args)
         sys.exit(rc)
+
+    if args.mode == "prepare-study":
+        # Positive target is not a candidate quota. Keep the canonical sampling
+        # strata and short-paper cap, and refill the entire configured reservoir.
+        report_sets(workroot, args)
+        if args.cap <= args.narrow + args.gold + args.final:
+            raise SystemExit("[prepare-study] CAP must leave a nonempty overflow pool.")
+        backup_dir = workroot / "_manifest_backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        for name in ("narrow", "gold", "final", "pool"):
+            manifest = workroot / name / "manifest.csv"
+            if manifest.exists():
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(manifest, backup_dir / f"{name}.csv")
+        rc = run_estimator(args, final_target=args.final)
+        if rc:
+            raise SystemExit(f"[prepare-study] estimator failed (exit {rc}); no annotation started.")
+        report_sets(workroot, args)
+        if not (count_manifest(workroot / "final") or 0):
+            raise SystemExit("[prepare-study] no final candidates available.")
+        return
 
     if args.mode == "ensure-final":
         need = args.need if args.need else args.final

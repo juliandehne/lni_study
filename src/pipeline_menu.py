@@ -88,8 +88,10 @@ def _ask_sample_n():
 def _ask_full_n():
     v = input("    how many CONFIRMED research-software papers to collect? (arg3; the "
               "run confirms on the fly, topping up from \\pool until it has this many "
-              "RS papers; real run blank = final target; test run blank = 5): ").strip()
-    return v
+              "RS papers; type all to examine every eligible candidate in a real run; blank = default): ").strip()
+    while v and v.lower() != "all" and (not v.isdecimal() or int(v) < 1):
+        v = input("    Enter a positive integer or all: ").strip()
+    return v.lower()
 
 
 def _ask_full_test():
@@ -333,8 +335,8 @@ STAGES = [
     Stage("full", "Final study",
           "confirm-on-the-fly: annotate .workingset/final (or a TEST pretest subset) "
           "with the panel 'bench' selected (majority vote, one call per paper per "
-          "panel model) until N papers are LLM-confirmed research software -> "
-          "<set>_confirmed; tops up final from the corpus if short (needs token)",
+          "panel model) until N papers are LLM-confirmed research software, or all "
+          "eligible candidates are examined. Automatically refills the reservoir (needs token)",
           needs_token=True, uses_corpus=True,
           extras=[(3, _ask_full_n), (4, _ask_full_test)]),
     # ---- Web annotator ----
