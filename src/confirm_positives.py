@@ -40,6 +40,7 @@ Usage (from the lni_study repo root; needs a SAIA token):
 """
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -400,8 +401,10 @@ def materialize_confirmed(workroot: Path, set_name: str, checkpoint: Path,
         })
 
     manifest = out_dir / "manifest.csv"
+    tmp_manifest = manifest.with_suffix(".csv.tmp")
     pd.DataFrame(rows, columns=["id", "volume", "rel_path", "title", "certainty", "dst"]).to_csv(
-        manifest, index=False)
+        tmp_manifest, index=False)
+    os.replace(tmp_manifest, manifest)
     return confirmed_ids, rows, unstaged, out_dir, manifest
 
 
@@ -409,9 +412,10 @@ def load_done_labels(checkpoint: Path) -> dict[str, int | None]:
     """Resume: id -> label_research_software for papers already annotated."""
     if not checkpoint.exists():
         return {}
-    df = pd.read_csv(checkpoint, dtype={"id": str}, on_bad_lines="skip")
+    df = pd.read_csv(checkpoint, dtype={"id": str}).drop_duplicates("id", keep="last")
     lbl = pd.to_numeric(df.get("label_research_software"), errors="coerce")
-    return {str(i): (None if pd.isna(v) else int(v)) for i, v in zip(df["id"], lbl)}
+    err = df.get("llm_error", pd.Series("", index=df.index)).fillna("").astype(str).str.strip()
+    return {str(i): int(v) for i, v, e in zip(df["id"], lbl, err) if v in (0, 1) and not e}
 
 
 def purge_checkpoint_ids(checkpoint: Path, ids: set[str],
@@ -435,8 +439,10 @@ def purge_checkpoint_ids(checkpoint: Path, ids: set[str],
     while bak.exists():
         n += 1
         bak = checkpoint.parent / (checkpoint.name + f".bak{n}")
-    checkpoint.rename(bak)
-    kept.reindex(columns=columns).to_csv(checkpoint, index=False)
+    shutil.copy2(checkpoint, bak)
+    tmp = checkpoint.with_suffix(".csv.tmp")
+    kept.reindex(columns=columns).to_csv(tmp, index=False)
+    os.replace(tmp, checkpoint)
     print(f"  --reannotate: archived checkpoint -> {bak.name}; dropped {removed} "
           f"row(s) so they are re-annotated, not duplicated.")
     return removed
@@ -451,6 +457,7 @@ def main() -> None:
     parser.add_argument("--target", type=int, default=None,
                         help="Number of LLM-confirmed (label==1) papers to collect. "
                              "Default: the size of --set's manifest.")
+    parser.add_argument("--all_candidates", action="store_true", help="Examine every eligible candidate without a positive target.")
     parser.add_argument("--advance", type=int, default=None,
                         help="LOOP/cursor mode: instead of collecting --target positives, "
                              "annotate the next N not-yet-checkpointed papers and stop "
@@ -508,8 +515,12 @@ def main() -> None:
     # so the loop below has no "voting / not voting" fork.
     panel = ([m.strip() for m in args.models.split(",") if m.strip()]
              if args.models else [args.model])
-    if not panel:
-        raise SystemExit("--models was given but empty.")
+    if not panel or len(set(panel)) != len(panel):
+        raise SystemExit("Panel must contain distinct nonempty model ids.")
+    if args.target is not None and args.target < 1:
+        parser.error("--target must be positive")
+    if args.all_candidates and (args.target is not None or args.advance is not None or args.reannotate):
+        parser.error("--all_candidates cannot be combined with target/advance/reannotate")
     voting = len(panel) > 1
 
     # Fail-fast preflight (BEFORE the candidate load, which scans the pool for
@@ -533,10 +544,11 @@ def main() -> None:
         raise SystemExit(
             f"No manifest at {workroot / args.set / 'manifest.csv'}. "
             "Run the 'estimate' step first.")
-    target = args.target if args.target is not None else len(primary)
+    target = None if args.all_candidates else (args.target if args.target is not None else len(primary))
 
     seen = {c["id"] for c in primary}
-    overflow = [c for c in load_set_candidates(workroot, args.pool) if c["id"] not in seen]
+    primary = list({c["id"]: c for c in primary}.values())
+    overflow = list({c["id"]: c for c in load_set_candidates(workroot, args.pool) if c["id"] not in seen}.values())
 
     # Short-paper cap (topping off): reorder the pool draw so EVERY prefix is
     # <=max_short_frac short. The top-up consumes `overflow` in order until it has
@@ -558,6 +570,20 @@ def main() -> None:
         _t0 = time.perf_counter()
         is_short = lambda c: record_is_short(c, args.short_pages)  # noqa: E731
         overflow = paper_length.order_within_cap(overflow, is_short, args.max_short_frac)
+        # The helper retains excess short papers at the end; never consume that
+        # tail in a full study, where every prefix must satisfy the quota.
+        if args.set in ("final", "full_study_pretest"):
+            original_overflow_count = len(overflow)
+            eligible = []
+            short_count = 0
+            for c in overflow:
+                short = record_is_short(c, args.short_pages)
+                if short and not paper_length.short_allowed(short_count, len(eligible), args.max_short_frac):
+                    continue
+                eligible.append(c)
+                short_count += int(short)
+            overflow = eligible
+            print(f"  {original_overflow_count - len(overflow)} overflow candidate(s) excluded by short-paper quota after deduplication.")
         n_short_overflow = sum(1 for c in overflow if record_is_short(c, args.short_pages))
         _scan_s = time.perf_counter() - _t0
         if n_need_scan:
@@ -582,7 +608,7 @@ def main() -> None:
     if not saia_key:
         raise SystemExit("Missing SAIA token. Set SAIA_API_KEY in .env or pass --saia_token.")
     base_url = args.saia_endpoint or os.getenv("SAIA_API_ENDPOINT") or DEFAULT_SAIA_ENDPOINT
-    client = OpenAI(api_key=saia_key, base_url=base_url, timeout=300.0)
+    client = OpenAI(api_key=saia_key, base_url=base_url, timeout=300.0, max_retries=0)
     rate_limiter = RateLimiter()
     system_prompt, user_prompt_template = load_prompt_template(args.prompt_template)
     prompt_name = Path(args.prompt_template).stem
@@ -595,7 +621,7 @@ def main() -> None:
     # from (or overwrite) the single-model checkpoint of the same lead.
     model_tag = preflight.model_family(panel[0])
     if voting:
-        model_tag += f"-panel{len(panel)}"
+        model_tag += f"-panel{len(panel)}-" + hashlib.sha256("|".join(panel).encode()).hexdigest()[:12]
     tag = f"{args.set}confirm_{model_tag}_{prompt_name}_{args.run}"
     checkpoint = CHECKPOINT_DIR / f"annotations_{tag}_checkpoint.csv"
     # Raw per-model rows behind every merged row: one line per (paper, model).
@@ -606,7 +632,22 @@ def main() -> None:
 
     # Resume: reuse labels already in the checkpoint.
     done = load_done_labels(checkpoint)
+    if checkpoint.exists():
+        previous = pd.read_csv(checkpoint, dtype={"id": str})
+        expected_model = "+".join(panel)
+        if args.set in ("final", "full_study_pretest") and "model" in previous and any(previous.loc[previous["id"].isin(done), "model"].fillna("") != expected_model):
+            raise SystemExit("Checkpoint contains different exact model IDs; choose a different --run, do not mix study methods.")
+        retry_ids = set(previous["id"].astype(str)) - set(done)
+        purge_checkpoint_ids(checkpoint, retry_ids, row_columns)
+    vote_cache = {}
+    if voting and votes_path.exists():
+        for row in pd.read_csv(votes_path, dtype={"id": str}).fillna("").to_dict("records"):
+            if not row.get("llm_error") and str(row.get("label_research_software")) in ("0", "1", "0.0", "1.0"):
+                vote_cache[(row["id"], row["model"])] = row
     confirmed: list[dict] = []
+    counted_positive = {cid for cid, label in done.items() if label == 1}
+    consecutive_errors = 0
+    paused = False
     annotated = reused = errors = 0
 
     # Cursor/loop mode: annotate the next --advance not-yet-done papers and stop.
@@ -627,6 +668,7 @@ def main() -> None:
         purge_checkpoint_ids(checkpoint, redo_ids, row_columns)
         for cid in redo_ids:
             done.pop(cid, None)
+            counted_positive.discard(cid)
         worklist = redo
         cap = f" (capped at --advance {args.advance})" if args.advance is not None else ""
         print(f"  --reannotate: re-annotating {len(worklist)} already-confirmed "
@@ -662,24 +704,24 @@ def main() -> None:
     target_mode = target is not None
     unit = "confirmed" if target_mode else "paper"
     pbar_total = target if target_mode else len(worklist)
-    pbar = tqdm(total=pbar_total, desc=f"Confirming {args.set}", unit=unit)
+    pbar = tqdm(total=pbar_total, initial=min(len(counted_positive), target) if target_mode else 0, desc=f"Confirming {args.set}", unit=unit)
     examined = 0
     topped_up = False
     loop_t0 = time.perf_counter()
     for start in range(0, len(worklist), args.batch):
-        if target is not None and len(confirmed) >= target:
+        if paused or (target is not None and len(counted_positive) >= target):
             break
         batch = worklist[start:start + args.batch]
         batch_pos = 0
         for j, c in enumerate(batch):
-            if target is not None and len(confirmed) >= target:
+            if paused or (target is not None and len(counted_positive) >= target):
                 break
             # Crossed out of the named set into the pool reservoir: announce the
             # top-up so it's obvious where the extra positives are coming from.
             # (Only meaningful in target mode; advance mode has its own fixed worklist.)
             if args.advance is None and not topped_up and (start + j) >= len(primary):
                 topped_up = True
-                tqdm.write(f"  '{args.set}' exhausted at {len(confirmed)}/{target} "
+                tqdm.write(f"  '{args.set}' exhausted at {len(counted_positive)}/{target} "
                            f"confirmed -> topping up from '{args.pool}' "
                            f"({len(overflow)} available).")
             cid = c["id"]
@@ -687,7 +729,12 @@ def main() -> None:
                 label = done[cid]
                 reused += 1
             else:
-                paper = pdf_to_paper(c["pdf"], c["set_root"], args.max_text_chars)
+                try:
+                    paper = pdf_to_paper(c["pdf"], c["set_root"], args.max_text_chars)
+                except Exception as exc:
+                    tqdm.write(f"PDF extraction failed for {cid}: {type(exc).__name__}: {exc}")
+                    paper = {"extraction_failed": True}
+                paper["id"] = cid
                 meta: dict = {}
                 if paper["extraction_failed"]:
                     flat = {"llm_error": "pdf_extraction_failed", "llm_raw_response": None}
@@ -698,23 +745,23 @@ def main() -> None:
                 else:
                     # One call per panel seat, then the majority merge. A panel of
                     # one degenerates to exactly the old single-model behaviour.
-                    votes = [(m, classify_paper(
-                                  client, paper, m, system_prompt,
-                                  user_prompt_template, temperature, seed, top_p,
-                                  rate_limiter, max_tokens=(args.max_tokens or None)))
-                             for m in panel]
+                    votes = []
+                    for m in panel:
+                        f = vote_cache.get((cid, m)) if voting and not args.reannotate else None
+                        if f is None:
+                            f = classify_paper(client, paper, m, system_prompt, user_prompt_template,
+                                               temperature, seed, top_p, rate_limiter, max_tokens=(args.max_tokens or None))
+                            if voting:
+                                vote_row = {"id": cid, "source_folder": c["volume"], "filename": Path(c["rel_path"]).name,
+                                            "rel_path": c["rel_path"], "title": paper.get("title"), "authors": paper.get("authors"),
+                                            "model": m, "prompt_template": prompt_name, "run": args.run, **f}
+                                pd.DataFrame([vote_row], columns=CHECKPOINT_COLUMNS).to_csv(votes_path, mode="a", header=not votes_path.exists(), index=False)
+                        votes.append((m, f))
                     if voting:
                         flat, meta = majority_vote(votes)
-                        # Keep the evidence: every seat's own answer, unmerged.
-                        vote_rows = [{"id": cid, "source_folder": c["volume"],
-                                      "filename": Path(c["rel_path"]).name,
-                                      "rel_path": c["rel_path"], "title": paper.get("title"),
-                                      "authors": paper.get("authors"), "model": m,
-                                      "prompt_template": prompt_name, "run": args.run, **f}
-                                     for m, f in votes]
-                        pd.DataFrame(vote_rows, columns=CHECKPOINT_COLUMNS).to_csv(
-                            votes_path, mode="a", header=not votes_path.exists(),
-                            index=False)
+                        if any(f.get("llm_error") for _, f in votes):
+                            flat = {"llm_error": "incomplete panel; " + "; ".join(f"{m}: {f['llm_error']}" for m, f in votes if f.get("llm_error"))}
+                            meta["panel_dissent"] = "incomplete_panel"
                     else:
                         flat = votes[0][1]
                 row = {
@@ -729,19 +776,35 @@ def main() -> None:
                 annotated += 1
                 if flat.get("llm_error"):
                     errors += 1
+                    # Only repeated transport/provider failures trip the breaker.
+                    # Permanently broken PDFs or malformed outputs must not cause
+                    # an endless pause at the same five papers on every resume.
+                    err_text = str(flat["llm_error"]).lower()
+                    transient = any(k in err_text for k in (
+                        "internalservererror", "ratelimiterror", "apiconnectionerror",
+                        "apitimeouterror", "empty response", "empty choices", "500", "503"))
+                    consecutive_errors = consecutive_errors + 1 if transient else 0
+                    if consecutive_errors >= 5:
+                        paused = True
+                        tqdm.write("PAUSED: five consecutive new provider/transport failures; checkpoint saved. Resume after checking SAIA/PDFs.")
+                else:
+                    consecutive_errors = 0
                 lbl = flat.get("label_research_software")
                 try:
                     label = None if lbl is None or lbl == "" else int(float(lbl))
                 except (TypeError, ValueError):
                     label = None
-                done[cid] = label
+                done[cid] = label if not flat.get("llm_error") and label in (0, 1) else None
+                label = done[cid]
 
             examined += 1
             if label == 1:
                 confirmed.append(c)
                 batch_pos += 1
-                if target_mode:
-                    pbar.update(1)  # bar tracks confirmed/target
+                if cid not in counted_positive:
+                    counted_positive.add(cid)
+                    if target_mode:
+                        pbar.update(1)  # count each cumulative positive only once
             if not target_mode:
                 pbar.update(1)      # bar tracks papers examined
             if target_mode:
@@ -759,14 +822,9 @@ def main() -> None:
         # `examined`). This is the number that explains a slow run.
         per_annot = elapsed / annotated if annotated else 0.0
         eta = ""
-        if target_mode and len(confirmed) and len(confirmed) < target and annotated:
-            # Project remaining wall time: more confirmations needed, divided by the
-            # observed confirm-per-annotation rate, times the per-annotation cost.
-            conf_rate = len(confirmed) / annotated  # confirmed positives per annotation
-            more_annot = (target - len(confirmed)) / conf_rate if conf_rate else 0.0
-            eta = f", eta ~{more_annot * per_annot / 60:.0f}m"
+        # Do not project from cached labels: their cost is not the cost of new calls.
         tqdm.write(f"  batch {bnum}: +{batch_pos} confirmed "
-                   f"(total {len(confirmed)}/{tgt}; annotated {annotated}, "
+                   f"(total {len(counted_positive)}/{tgt}; annotated {annotated}, "
                    f"reused {reused}, errors {errors}; "
                    f"{elapsed / 60:.1f}m elapsed, {per_annot:.1f}s/annotated{eta}).")
     pbar.close()
@@ -783,8 +841,10 @@ def main() -> None:
     # in the same pass its manifest row is written -- locating a source PDF from any
     # sibling working-set folder when it has fallen out of the candidate lists.
     # (Extracted to `materialize_confirmed` so the invariant is unit-testable offline.)
+    # Separate outputs for changed panel membership; old single-model study remains intact.
+    output_set = args.set + "_" + model_tag if voting else args.set
     confirmed_ids, rows, unstaged, out_dir, manifest = materialize_confirmed(
-        workroot, args.set, checkpoint, all_candidates, done)
+        workroot, output_set, checkpoint, all_candidates, done)
     if unstaged:
         shown = ", ".join(unstaged[:8]) + (" ..." if len(unstaged) > 8 else "")
         print(f"  WARNING: {len(unstaged)} confirmed paper(s) in the checkpoint could "
@@ -811,10 +871,29 @@ def main() -> None:
         print(f"Cursor advanced; {remaining} paper(s) still unannotated in "
               f"'{args.set}'+'{args.pool}'. Next: mine this batch with "
               f"`narrow_categories.py --mode collect --from_set {args.set} --to_schema`.")
-    elif target is not None and len(confirmed_ids) < target:
-        print("\nWARNING: ran out of candidates before reaching the target. "
-              "Re-run the 'estimate' step with a larger --cap (or lower --min_score) "
-              "to enlarge the pool, then re-run this step (annotations are cached).")
+    unresolved = [c["id"] for c in all_candidates if done.get(c["id"]) not in (0, 1)]
+    # Report every undecided candidate rather than silently labelling it negative.
+    if args.set in ("final", "full_study_pretest"):
+        status_path = checkpoint.with_name(checkpoint.name.replace("_checkpoint.csv", "_unresolved.csv"))
+        error_by_id = {}
+        if checkpoint.exists():
+            saved = pd.read_csv(checkpoint, dtype={"id": str}).fillna("")
+            if "llm_error" in saved:
+                error_by_id = dict(zip(saved["id"], saved["llm_error"]))
+        pending_rows = [{"id": cid, "reason": error_by_id.get(cid) or "not yet decided"} for cid in unresolved]
+        pd.DataFrame(pending_rows, columns=["id", "reason"]).to_csv(status_path, index=False)
+        print(f"Undecided candidates: {len(unresolved)} -> {status_path}")
+    if paused or unstaged or errors or (args.all_candidates and unresolved):
+        print(f"INCOMPLETE: {errors} new errors, {len(unresolved)} undecided candidates, {len(unstaged)} unstaged positives. Resume using the same configuration.")
+        raise SystemExit(4)
+    if target is not None and len(confirmed_ids) < target:
+        print("INCOMPLETE: eligible candidates exhausted before target; review corpus and sampling settings. Checkpoint retained.")
+        raise SystemExit(3)
+    if args.all_candidates:
+        eligible_positive = sum(done.get(c["id"]) == 1 for c in all_candidates)
+        print(f"COMPLETE: all {len(all_candidates)} eligible candidates decided; "
+              f"{eligible_positive} positives among current candidates; "
+              f"{len(confirmed_ids)} cumulative positives in checkpoint.")
 
 
 if __name__ == "__main__":

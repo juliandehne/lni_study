@@ -175,6 +175,28 @@ def selected_panel(data_root: str | Path | None = None) -> tuple[list[str], str]
     return ordered, "selection"
 
 
+def require_study_panel(data_root=None, endpoint=None, token=None) -> list[str]:
+    """Strict final-study selection; never substitute an unbenchmarked model silently."""
+    from dotenv import load_dotenv
+    load_dotenv()
+    panel, source = selected_panel(data_root)
+    legacy = os.environ.get("LNI_LEGACY_STUDY_MODEL", "").strip()
+    if legacy:
+        panel, source = [legacy], "selection"
+        print("[preflight] Explicit legacy single-model study; no majority vote.", file=sys.stderr)
+    allow_single = bool(legacy) or os.environ.get("LNI_ALLOW_SINGLE_MODEL") == "1"
+    if source != "selection" or len(set(panel)) != len(panel) or (len(panel) != 3 and not (allow_single and len(panel) == 1)):
+        raise SystemExit("[preflight] Need three distinct benchmark-selected models. Run mode 21; to explicitly resume a one-model study set LNI_LEGACY_STUDY_MODEL to the original model ID.")
+    token = token or os.getenv("SAIA_API_KEY") or os.getenv("SAIA_TOKEN")
+    if token == "<SAIA_TOKEN>":
+        token = None
+    available = list_models(endpoint, token)
+    if not available or any(m not in available for m in panel):
+        raise SystemExit("[preflight] Cannot verify selected panel against live SAIA catalogue. Run mode 21 again or check authentication.")
+    print(f"[preflight] Verified study panel ({len(panel)}): {', '.join(panel)}", file=sys.stderr)
+    return panel
+
+
 @dataclass
 class Preflight:
     name: str
@@ -337,15 +359,11 @@ def main() -> None:
                          "the models that annotate every paper and vote by majority, "
                          "lead first. Falls back to the single winner, then the pin.")
     args = ap.parse_args()
+    from dotenv import load_dotenv
+    load_dotenv()
 
     if args.print_selected_panel:
-        panel, source = selected_panel(args.data_root)
-        note = (f"[preflight] final-study panel of {len(panel)} from "
-                f"{selection_path(args.data_root)}" if source == "selection" else
-                "[preflight] no model selection file - falling back to the pin, "
-                "single annotator, no vote (run `run_pipeline.cmd bench` to choose "
-                "a panel empirically)")
-        print(note, file=sys.stderr)
+        panel = require_study_panel(args.data_root, args.saia_endpoint, args.saia_token)
         print(",".join(panel))
         return
 
